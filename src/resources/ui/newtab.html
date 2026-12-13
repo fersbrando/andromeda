@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nueva pestaña</title>
+<link rel="stylesheet" href="andromeda://ui/css/theme.css">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; background: radial-gradient(ellipse at 50% 30%, #17143a 0%, var(--bg) 60%); }
+  h1 { font-weight: 200; letter-spacing: .5em; padding-left: .5em; margin: 0 0 28px; font-size: 34px; }
+  form { width: min(620px, 90vw); }
+  input { width: 100%; height: 46px; border-radius: 23px !important; padding: 0 22px !important;
+    font-size: 15px; }
+  .hint { margin-top: 18px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>ANDROMEDA</h1>
+<form id="f"><input id="q" type="search" placeholder="Buscar en la web" autofocus></form>
+<div class="hint">Ctrl+L dirección · Ctrl+T pestaña · Ctrl+F buscar · F12 herramientas de desarrollador</div>
+<script src="andromeda://ui/js/bridge.js"></script>
+<script>
+'use strict';
+let searchUrl = 'https://duckduckgo.com/?q=%s';
+andromeda.call('settings.get').then((s) => { if (s && s.search_url) searchUrl = s.search_url; });
+document.getElementById('f').onsubmit = (e) => {
+  e.preventDefault();
+  const q = document.getElementById('q').value.trim();
+  if (q) location.href = searchUrl.replace('%s', encodeURIComponent(q));
+};
+</script>
+</body>
+</html>

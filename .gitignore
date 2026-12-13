@@ -1,0 +1,12 @@
+# Compilación
+/build/
+/out/
+# CEF se descarga con scripts/fetch_cef.sh (≈1 GB, no va al repositorio)
+/third_party/cef/
+# Editores y sistema
+.vscode/
+.idea/
+*.swp
+.DS_Store
+# Capturas y registros de pruebas locales
+*.log

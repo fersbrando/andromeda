@@ -1,0 +1,98 @@
+# Andromeda
+
+Navegador web enfocado en la privacidad y en las herramientas para desarrolladores.
+Andromeda nació en C como un homenaje a Netscape. Ahora usa el motor de Chromium a través de
+[CEF](https://github.com/chromiumembedded/cef) (Chromium Embedded Framework), y toda la
+interfaz y las funciones son propias.
+
+| Versión | Nombre | Estado |
+|---|---|---|
+| Alfa / beta | **M31** | En desarrollo |
+| Estable | **NGC 224** | Planificada |
+
+> M31 y NGC 224 son los dos nombres de catálogo de la galaxia de Andrómeda.
+
+## Qué hay en M31 alpha 0.1
+
+- Pantalla de inicio de 450×700 con una galaxia animada y una barra de carga.
+- Ventana con pestañas, barra de direcciones (busca o navega), atrás, adelante y recargar.
+- **Configuración inicial de privacidad**: muestra todos los registros que guarda el navegador
+  (historial, cookies, caché, contraseñas, formularios, descargas, permisos y registro de red).
+  Tiene tres niveles: *Estándar*, *Estricta* e *Hiperprivacidad*.
+- Protecciones: bloqueo de cookies de terceros, *Global Privacy Control* y *Do Not Track*,
+  modo solo HTTPS, IP local oculta en WebRTC y opción de borrar todo al cerrar.
+  En hiperprivacidad el perfil vive solo en memoria.
+- Páginas de error propias para errores de red y respuestas HTTP 1xx–5xx, con la opción
+  "Ver respuesta original del servidor".
+- Zoom, buscar en la página, capturas de pantalla, pantalla completa y DevTools de Chromium.
+- No usa servicios de Google: sin telemetría, sin pings y sin actualizaciones de componentes.
+
+### Atajos
+
+| Atajo | Acción |
+|---|---|
+| `Ctrl+T` / `Ctrl+W` | Abrir / cerrar pestaña |
+| `Ctrl+Tab`, `Ctrl+RePág/AvPág` | Cambiar de pestaña |
+| `Ctrl+L` | Ir a la barra de direcciones |
+| `Ctrl+F` | Buscar en la página |
+| `Ctrl +` / `Ctrl -` / `Ctrl 0` | Zoom |
+| `Ctrl+Shift+S` | Captura de pantalla (se guarda en `~/Imágenes/Andromeda`) |
+| `F12`, `Ctrl+Shift+I` | Herramientas de desarrollador |
+| `F5`, `Ctrl+R`, `Ctrl+Shift+R` | Recargar (la última opción ignora la caché) |
+| `Alt+←` / `Alt+→` | Atrás / adelante |
+| `F11` | Pantalla completa |
+| `Ctrl+Shift+P` | Volver a la configuración inicial de privacidad |
+
+## Compilar en Linux
+
+Requisitos: `gcc`/`g++` 11 o superior, `cmake` 3.21 o superior, `make` o `ninja`, `curl` y `python3`.
+
+```bash
+scripts/fetch_cef.sh                       # descarga CEF (~340 MB) en third_party/cef
+cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j$(nproc)
+./build/andromeda/andromeda                # también acepta URLs: andromeda https://ejemplo.com
+```
+
+### Sandbox de Chromium
+
+En las versiones de desarrollo, Andromeda corre **sin** el sandbox de Chromium, porque
+`chrome-sandbox` necesita ser propiedad de root y tener SUID. Para activarlo:
+
+```bash
+cmake -B build -DANDROMEDA_USE_SANDBOX=ON
+cmake --build build -j$(nproc)              # pide sudo para ajustar chrome-sandbox
+```
+
+Los paquetes de M31 beta van a traer el sandbox activado.
+
+## Estructura
+
+```
+linux/              punto de entrada para Linux
+src/app/            núcleo en C++ (CEF): ventanas, pestañas, privacidad, esquema andromeda://
+src/resources/ui/   interfaz en HTML/CSS/JS (splash, barra, configuración, páginas de error)
+plugins/            complementos (servidor de desarrollo local, Tailscale…)
+windows/, android/  próximas plataformas
+docs/               hoja de ruta y documentación
+scripts/            utilidades de compilación
+```
+
+Las páginas internas se sirven desde el esquema `andromeda://` (`andromeda://settings`,
+`andromeda://setup`, `andromeda://newtab`). Solo esas páginas pueden hablar con el
+navegador, y las webs no pueden abrirlas por su cuenta.
+
+Configuración y perfil:
+
+- `~/.config/andromeda/settings.json`
+- `~/.local/share/andromeda/profile/`
+
+## Hoja de ruta
+
+Ver [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Créditos
+
+- Motor: [Chromium](https://www.chromium.org/) a través de [CEF](https://github.com/chromiumembedded/cef) (BSD).
+- Iconos: [Lucide](https://lucide.dev) (ISC). Se descargaron una vez desde jsDelivr y vienen
+  dentro del navegador, así Andromeda no hace pedidos a ningún CDN mientras lo usás.

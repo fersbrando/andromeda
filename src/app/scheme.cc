@@ -1,0 +1,100 @@
+#include "app/scheme.h"
+
+#include <filesystem>
+
+#include "include/cef_parser.h"
+#include "include/cef_path_util.h"
+#include "include/cef_stream.h"
+#include "include/wrapper/cef_stream_resource_handler.h"
+
+namespace andromeda {
+
+namespace {
+
+std::string UiRoot() {
+  CefString exe_dir;
+  CefGetPath(PK_DIR_EXE, exe_dir);
+  return exe_dir.ToString() + "/ui";
+}
+
+std::string MimeFor(const std::string& path) {
+  const auto dot = path.rfind('.');
+  if (dot == std::string::npos) return "application/octet-stream";
+  const std::string ext = path.substr(dot + 1);
+  if (ext == "html") return "text/html";
+  if (ext == "js") return "text/javascript";
+  if (ext == "css") return "text/css";
+  if (ext == "svg") return "image/svg+xml";
+  const std::string m = CefGetMimeType(ext).ToString();
+  return m.empty() ? "application/octet-stream" : m;
+}
+
+class SchemeFactory : public CefSchemeHandlerFactory {
+ public:
+  CefRefPtr<CefResourceHandler> Create(CefRefPtr<CefBrowser>,
+                                       CefRefPtr<CefFrame>,
+                                       const CefString&,
+                                       CefRefPtr<CefRequest> request) override {
+    CefURLParts parts;
+    if (!CefParseURL(request->GetURL(), parts)) return nullptr;
+    const std::string host = CefString(&parts.host).ToString();
+    std::string path = CefString(&parts.path).ToString();
+
+    std::string rel;
+    if (host == "ui") {
+      rel = path;  // recurso estático
+    } else {
+      rel = "/" + host + ".html";  // página interna
+    }
+
+    // Evitar salir de la carpeta ui/ (../).
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path root = fs::weakly_canonical(UiRoot(), ec);
+    const fs::path file = fs::weakly_canonical(root / rel.substr(1), ec);
+    const std::string rs = root.string(), fsr = file.string();
+    if (ec || fsr.compare(0, rs.size(), rs) != 0 || !fs::is_regular_file(file, ec))
+      return NotFound();
+
+    CefRefPtr<CefStreamReader> stream = CefStreamReader::CreateForFile(fsr);
+    if (!stream) return NotFound();
+    CefResponse::HeaderMap headers;
+    headers.insert({"Cache-Control", "no-store"});
+    // CORS solo entre páginas internas (las máscaras CSS de los iconos se piden
+    // con CORS). Las webs no reciben el encabezado y no pueden leer estos archivos.
+    const std::string origin = request->GetHeaderByName("Origin").ToString();
+    if (origin.rfind(std::string(kScheme) + "://", 0) == 0)
+      headers.insert({"Access-Control-Allow-Origin", origin});
+    return new CefStreamResourceHandler(200, "OK", MimeFor(fsr), headers, stream);
+  }
+
+ private:
+  static CefRefPtr<CefResourceHandler> NotFound() {
+    static const char kBody[] = "<h1>andromeda: recurso no encontrado</h1>";
+    CefRefPtr<CefStreamReader> s = CefStreamReader::CreateForData(
+        const_cast<char*>(kBody), sizeof(kBody) - 1);
+    return new CefStreamResourceHandler(404, "Not Found", "text/html",
+                                        CefResponse::HeaderMap(), s);
+  }
+
+  IMPLEMENT_REFCOUNTING(SchemeFactory);
+};
+
+}  // namespace
+
+void RegisterSchemes(CefRawPtr<CefSchemeRegistrar> registrar) {
+  registrar->AddCustomScheme(kScheme, CEF_SCHEME_OPTION_STANDARD |
+                                          CEF_SCHEME_OPTION_SECURE |
+                                          CEF_SCHEME_OPTION_CORS_ENABLED |
+                                          CEF_SCHEME_OPTION_FETCH_ENABLED);
+}
+
+void InstallSchemeHandler() {
+  CefRegisterSchemeHandlerFactory(kScheme, "", new SchemeFactory());
+}
+
+bool IsInternalUrl(const std::string& url) {
+  return url.rfind(std::string(kScheme) + "://", 0) == 0;
+}
+
+}  // namespace andromeda

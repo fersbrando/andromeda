@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bienvenido a Andromeda</title>
+<link rel="stylesheet" href="andromeda://ui/css/theme.css">
+<style>
+  h1 { font-weight: 300; font-size: 30px; margin: 0 0 6px; }
+  h2 { font-weight: 500; font-size: 15px; margin: 34px 0 12px; letter-spacing: .02em; }
+  .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .preset { cursor: pointer; transition: border-color .15s; }
+  .preset.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .preset b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 12px 0;
+    border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row .t { flex: 1; }
+  .row .t small { display: block; color: var(--muted); }
+  .switch { position: relative; width: 38px; height: 22px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--bg-3); border: 1px solid var(--line);
+    border-radius: 11px; transition: .15s; cursor: pointer; }
+  .switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 14px; height: 14px;
+    background: var(--muted); border-radius: 50%; transition: .15s; }
+  .switch input:checked + span { background: var(--accent-2); border-color: var(--accent-2); }
+  .switch input:checked + span::after { left: 19px; background: #fff; }
+  .footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Bienvenido a Andromeda</h1>
+  <p class="muted">Antes de empezar, elegí qué registros guarda el navegador. Todo queda en este equipo
+    y podés cambiarlo cuando quieras en <code>andromeda://settings</code>.</p>
+
+  <h2>Nivel de privacidad</h2>
+  <div class="presets">
+    <div class="card preset" data-p="estandar"><b>Estándar</b><span class="muted">Guarda historial y sesiones. Bloquea cookies de terceros.</span></div>
+    <div class="card preset" data-p="estricta"><b>Estricta</b><span class="muted">Además envía GPC/DNT, fuerza HTTPS y oculta tu IP en WebRTC.</span></div>
+    <div class="card preset" data-p="hiper"><b>Hiperprivacidad</b><span class="muted">No guarda nada en disco. Todo se borra al cerrar.</span></div>
+  </div>
+
+  <h2>Registros de navegación</h2>
+  <div class="card" id="records"></div>
+
+  <h2>Protección</h2>
+  <div class="card" id="protection"></div>
+
+  <h2>Buscador predeterminado</h2>
+  <div class="card">
+    <select id="engine" style="width:100%">
+      <option value="https://duckduckgo.com/?q=%s">DuckDuckGo</option>
+      <option value="https://www.startpage.com/do/search?q=%s">Startpage</option>
+      <option value="https://search.brave.com/search?q=%s">Brave Search</option>
+      <option value="https://www.qwant.com/?q=%s">Qwant</option>
+      <option value="https://www.google.com/search?q=%s">Google</option>
+      <option value="https://www.bing.com/search?q=%s">Bing</option>
+    </select>
+  </div>
+
+  <div class="footer">
+    <button class="primary" id="save">Empezar a navegar</button>
+  </div>
+</div>
+<script src="andromeda://ui/js/bridge.js"></script>
+<script src="andromeda://ui/js/settings-model.js"></script>
+<script>
+'use strict';
+let current = {};
+function render() {
+  document.querySelectorAll('.preset').forEach((p) =>
+    p.classList.toggle('sel', p.dataset.p === current.privacy_level));
+  SettingsModel.renderToggles(document.getElementById('records'), SettingsModel.RECORDS, current);
+  SettingsModel.renderToggles(document.getElementById('protection'), SettingsModel.PROTECTION, current);
+  document.getElementById('engine').value = current.search_url;
+}
+document.querySelectorAll('.preset').forEach((p) => p.addEventListener('click', () => {
+  Object.assign(current, SettingsModel.PRESETS[p.dataset.p], { privacy_level: p.dataset.p });
+  render();
+}));
+document.addEventListener('change', (e) => {
+  if (e.target.dataset && e.target.dataset.key) {
+    current[e.target.dataset.key] = e.target.checked;
+    current.privacy_level = 'personalizado';
+    render();
+  }
+  if (e.target.id === 'engine') current.search_url = e.target.value;
+});
+document.getElementById('save').onclick = async () => {
+  current.setup_done = true;
+  await andromeda.call('settings.set', current);
+  location.href = 'andromeda://newtab/';
+};
+andromeda.call('settings.get').then((s) => { current = s; render(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+/* Tema base de Andromeda: compartido por la interfaz y las páginas internas. */
+:root {
+  --bg: #0d0f1a;
+  --bg-2: #141728;
+  --bg-3: #1c2036;
+  --line: #262b45;
+  --text: #e6e9f8;
+  --muted: #8b92b8;
+  --accent: #8c7dff;
+  --accent-2: #5b6cff;
+  --warm: #ffcf8f;
+  --danger: #ff6b7d;
+  --ok: #4fd6a0;
+  --radius: 8px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 13px/1.45 "Inter", "Cantarell", "DejaVu Sans", system-ui, sans-serif;
+}
+a { color: var(--accent); }
+button {
+  font: inherit; color: inherit; background: var(--bg-3); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 7px 14px; cursor: pointer;
+}
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+input[type=text], input[type=search], input[type=url], select {
+  font: inherit; color: inherit; background: var(--bg-2); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 7px 10px; outline: none;
+}
+input:focus, select:focus { border-color: var(--accent); }
+.page { max-width: 860px; margin: 0 auto; padding: 48px 28px; }
+.muted { color: var(--muted); }
+.card {
+  background: var(--bg-2); border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px;
+}
+
+/* Iconos Lucide (ISC), copiados en img/icons/. Se pintan con currentColor:
+   <i class="icon i-arrow-left"></i> */
+.icon {
+  display: inline-block; width: 18px; height: 18px; flex: none; vertical-align: middle;
+  background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+.icon.sm { width: 14px; height: 14px; }
+.icon.lg { width: 28px; height: 28px; }
+.i-arrow-left   { --icon: url(andromeda://ui/img/icons/arrow-left.svg); }
+.i-arrow-right  { --icon: url(andromeda://ui/img/icons/arrow-right.svg); }
+.i-rotate-cw    { --icon: url(andromeda://ui/img/icons/rotate-cw.svg); }
+.i-x            { --icon: url(andromeda://ui/img/icons/x.svg); }
+.i-plus         { --icon: url(andromeda://ui/img/icons/plus.svg); }
+.i-lock         { --icon: url(andromeda://ui/img/icons/lock.svg); }
+.i-lock-open    { --icon: url(andromeda://ui/img/icons/lock-open.svg); }
+.i-camera       { --icon: url(andromeda://ui/img/icons/camera.svg); }
+.i-menu         { --icon: url(andromeda://ui/img/icons/menu.svg); }
+.i-chevron-up   { --icon: url(andromeda://ui/img/icons/chevron-up.svg); }
+.i-chevron-down { --icon: url(andromeda://ui/img/icons/chevron-down.svg); }
+.i-search       { --icon: url(andromeda://ui/img/icons/search.svg); }
+.i-server       { --icon: url(andromeda://ui/img/icons/server.svg); }
+.i-network      { --icon: url(andromeda://ui/img/icons/network.svg); }
+.i-shield-check { --icon: url(andromeda://ui/img/icons/shield-check.svg); }
