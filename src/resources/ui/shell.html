@@ -136,7 +136,10 @@ andromeda.onCommand = function (name, data) {
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 4000);
   }
   if (name === 'password-prompt') {
-    $('pwtext').textContent = `¿Guardar la contraseña${data.user ? ' de ' + data.user : ''} para ${data.origin}?`;
+    $('pwtext').textContent = data.update
+      ? `¿Actualizar la contraseña guardada de ${data.user || '(sin usuario)'} en ${data.origin}?`
+      : `¿Guardar la contraseña${data.user ? ' de ' + data.user : ''} para ${data.origin}?`;
+    $('pwsave').textContent = data.update ? 'Actualizar' : 'Guardar';
     document.body.classList.add('pwprompt');
     updateHeight();
   }

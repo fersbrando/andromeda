@@ -27,10 +27,14 @@
     if (d.toDateString() === y.toDateString()) return 'Ayer';
     return d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }
-  function time(ms) { return new Date(ms).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }); }
+  function time(ms) { return new Date(ms).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); }
+  // 13/12/2026 14:05 (24 horas)
+  function dateTime(ms) {
+    return ms ? new Date(ms).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' + time(ms) : '—';
+  }
   function stars() {
     const c = document.getElementById('bg-stars');
     if (c && window.AndromedaSky) AndromedaSky.start(c, { galaxy: false, stars: 220, speed: 0.6 });
   }
-  window.AndromedaUI = { host, tile, iconButton, day, time, stars };
+  window.AndromedaUI = { host, tile, iconButton, day, time, dateTime, stars };
 })();

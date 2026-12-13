@@ -26,7 +26,7 @@ button {
 }
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
-input[type=text], input[type=search], input[type=url], select {
+input[type=text], input[type=search], input[type=url], input[type=password], select {
   font: inherit; color: inherit; background: var(--bg-2); border: 1px solid var(--line);
   border-radius: var(--radius); padding: 7px 10px; outline: none;
 }
@@ -78,3 +78,20 @@ input:focus, select:focus { border-color: var(--accent); }
 .i-sliders-horizontal { --icon: url(andromeda://ui/img/icons/sliders-horizontal.svg); }
 .i-keyboard { --icon: url(andromeda://ui/img/icons/keyboard.svg); }
 .i-external-link { --icon: url(andromeda://ui/img/icons/external-link.svg); }
+.i-log-in { --icon: url(andromeda://ui/img/icons/log-in.svg); }
+.i-pencil { --icon: url(andromeda://ui/img/icons/pencil.svg); }
+.i-download { --icon: url(andromeda://ui/img/icons/download.svg); }
+.i-upload { --icon: url(andromeda://ui/img/icons/upload.svg); }
+.i-file-text { --icon: url(andromeda://ui/img/icons/file-text.svg); }
+.i-braces { --icon: url(andromeda://ui/img/icons/braces.svg); }
+.i-table { --icon: url(andromeda://ui/img/icons/table.svg); }
+.i-printer { --icon: url(andromeda://ui/img/icons/printer.svg); }
+.i-triangle-alert { --icon: url(andromeda://ui/img/icons/triangle-alert.svg); }
+.i-info { --icon: url(andromeda://ui/img/icons/info.svg); }
+.i-crop { --icon: url(andromeda://ui/img/icons/crop.svg); }
+.i-monitor { --icon: url(andromeda://ui/img/icons/monitor.svg); }
+.i-scroll-text { --icon: url(andromeda://ui/img/icons/scroll-text.svg); }
+.i-images { --icon: url(andromeda://ui/img/icons/images.svg); }
+.i-image { --icon: url(andromeda://ui/img/icons/image.svg); }
+.i-folder-open { --icon: url(andromeda://ui/img/icons/folder-open.svg); }
+.i-calendar { --icon: url(andromeda://ui/img/icons/calendar.svg); }

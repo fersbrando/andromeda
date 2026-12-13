@@ -8,7 +8,7 @@
       window.cefQuery({
         request: JSON.stringify({ cmd, args: args || {} }),
         onSuccess: (r) => { try { resolve(r ? JSON.parse(r) : null); } catch (e) { resolve(r); } },
-        onFailure: (code, msg) => reject(new Error(msg + ' (' + code + ')'))
+        onFailure: (code, msg) => { const e = new Error(msg); e.code = code; reject(e); }
       });
     });
   }

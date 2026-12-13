@@ -6,6 +6,7 @@
 #include "include/cef_path_util.h"
 #include "include/cef_stream.h"
 #include "include/wrapper/cef_stream_resource_handler.h"
+#include "app/store.h"
 
 namespace andromeda {
 
@@ -32,13 +33,24 @@ std::string MimeFor(const std::string& path) {
 class SchemeFactory : public CefSchemeHandlerFactory {
  public:
   CefRefPtr<CefResourceHandler> Create(CefRefPtr<CefBrowser>,
-                                       CefRefPtr<CefFrame>,
+                                       CefRefPtr<CefFrame> frame,
                                        const CefString&,
                                        CefRefPtr<CefRequest> request) override {
     CefURLParts parts;
     if (!CefParseURL(request->GetURL(), parts)) return nullptr;
     const std::string host = CefString(&parts.host).ToString();
     std::string path = CefString(&parts.path).ToString();
+
+    // andromeda://shots/<archivo>.png: capturas guardadas, solo para páginas internas
+    // (o abiertas directamente en una pestaña). Ningún sitio web puede incrustarlas.
+    if (host == "shots") {
+      const bool internal_frame = frame && IsInternalUrl(frame->GetURL().ToString());
+      const bool top_level = request->GetResourceType() == RT_MAIN_FRAME;
+      if (!internal_frame && !top_level) return NotFound();
+      return ServeFrom(Store::ScreenshotsDir(), CefURIDecode(path, true,
+          static_cast<cef_uri_unescape_rule_t>(UU_SPACES | UU_PATH_SEPARATORS |
+              UU_URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS)).ToString(), request, true);
+    }
 
     std::string rel;
     if (host == "ui") {
@@ -47,14 +59,22 @@ class SchemeFactory : public CefSchemeHandlerFactory {
       rel = "/" + host + ".html";  // página interna
     }
 
-    // Evitar salir de la carpeta ui/ (../).
+    return ServeFrom(UiRoot(), rel, request, false);
+  }
+
+ private:
+  static CefRefPtr<CefResourceHandler> ServeFrom(const std::string& dir, const std::string& rel,
+                                                 CefRefPtr<CefRequest> request, bool png_only) {
+    // Evitar salir de la carpeta (../).
     namespace fs = std::filesystem;
+    if (rel.size() < 2) return NotFound();
     std::error_code ec;
-    const fs::path root = fs::weakly_canonical(UiRoot(), ec);
+    const fs::path root = fs::weakly_canonical(dir, ec);
     const fs::path file = fs::weakly_canonical(root / rel.substr(1), ec);
-    const std::string rs = root.string(), fsr = file.string();
+    const std::string rs = root.string() + "/", fsr = file.string();
     if (ec || fsr.compare(0, rs.size(), rs) != 0 || !fs::is_regular_file(file, ec))
       return NotFound();
+    if (png_only && file.extension() != ".png") return NotFound();
 
     CefRefPtr<CefStreamReader> stream = CefStreamReader::CreateForFile(fsr);
     if (!stream) return NotFound();
@@ -68,7 +88,6 @@ class SchemeFactory : public CefSchemeHandlerFactory {
     return new CefStreamResourceHandler(200, "OK", MimeFor(fsr), headers, stream);
   }
 
- private:
   static CefRefPtr<CefResourceHandler> NotFound() {
     static const char kBody[] = "<h1>andromeda: recurso no encontrado</h1>";
     CefRefPtr<CefStreamReader> s = CefStreamReader::CreateForData(

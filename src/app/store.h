@@ -3,6 +3,7 @@
 //  historial   -> <perfil>/history.jsonl   (se borra con "borrar todo al cerrar")
 //  favoritos   -> <datos>/bookmarks.json
 //  contraseñas -> <datos>/passwords.json   (AES-256-GCM; clave en <datos>/.key, 0600)
+//  capturas    -> <Imágenes>/Andromeda/*.png + <datos>/screenshots.json
 //
 // Todas las funciones se llaman desde el hilo UI del navegador.
 #pragma once
@@ -36,13 +37,37 @@ class Store {
   CefRefPtr<CefListValue> Bookmarks();
 
   // Contraseñas (las listas nunca incluyen la contraseña en claro)
-  void SavePassword(const std::string& origin, const std::string& user,
-                    const std::string& password);
+  struct Credential {
+    int id = 0;
+    std::string origin, url, user;
+  };
+  static std::string OriginOf(const std::string& url);
+  // action: "creada", "actualizada", "editada" o "importada" (queda en el historial).
+  // Devuelve "creada", "actualizada" o "" si no cambió nada.
+  std::string SavePassword(const std::string& url, const std::string& user,
+                           const std::string& password, const std::string& action = "");
   CefRefPtr<CefListValue> Passwords();
+  CefRefPtr<CefListValue> UsersFor(const std::string& origin);
+  bool GetCredential(int id, Credential& out);
   std::string RevealPassword(int id);
+  CefRefPtr<CefListValue> PasswordHistory(int id);
+  std::string RevealPrevious(int id, int index);
+  bool UpdatePassword(int id, const std::string& user, const std::string& password);
+  void MarkUsed(int id, const std::string& page_url = "");  // recuerda la página de login
   void RemovePassword(int id);
   bool HasPassword(const std::string& origin, const std::string& user,
                    const std::string& password);
+  // Exportación e importación (contraseñas en claro: solo para archivos del usuario).
+  std::string ExportPasswords(const std::string& format);  // "csv" o "json"
+  CefRefPtr<CefDictionaryValue> ImportPasswords(const std::string& data);
+  CefRefPtr<CefListValue> PasswordsForReport();
+
+  // Capturas de pantalla: PNG en <Imágenes>/Andromeda e índice en <datos>/screenshots.json.
+  static std::string ScreenshotsDir();
+  void AddScreenshot(const std::string& file, const std::string& url, const std::string& title,
+                     const std::string& mode, int width, int height);
+  CefRefPtr<CefListValue> Screenshots();  // incluye PNG de la carpeta que no están en el índice
+  bool RemoveScreenshot(const std::string& file);
 
  private:
   struct Visit {
@@ -53,11 +78,25 @@ class Store {
     std::string url, title;
     double added;
   };
+  struct PasswordEvent {
+    double time;
+    std::string action;
+    std::string previous;  // contraseña anterior cifrada (si cambió)
+  };
   struct Password {
     int id;
-    std::string origin, user, secret;  // secret = base64(iv|tag|cifrado)
-    double created;
+    std::string origin, url, user, secret;  // secret = base64(iv|tag|cifrado)
+    double created, updated, last_used;
+    std::vector<PasswordEvent> history;
   };
+  Password* FindPassword(int id);
+  struct Shot {
+    std::string file, url, title, mode;
+    double time;
+    int width, height;
+  };
+  std::vector<Shot> shots_;
+  void SaveShots();
 
   Store() = default;
   void RewriteHistory();

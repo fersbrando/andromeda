@@ -261,7 +261,11 @@ class Client : public CefClient,
     int code;
     std::string name, url;
   };
+  // Muestra el selector (recortar, área visible, página completa) sobre la página.
   void TakeScreenshot(CefRefPtr<CefBrowser> browser);
+  void CaptureScreenshot(CefRefPtr<CefBrowser> browser, const std::string& mode,
+                         CefRefPtr<CefDictionaryValue> clip);
+  std::map<int, std::string> pending_shot_;  // navegador → nonce del selector abierto
   // Dibuja la página de error de Andromeda dentro del documento que falló.
   void ShowErrorPage(CefRefPtr<CefFrame> frame, const std::string& type, int code,
                      const std::string& name, const std::string& url);
@@ -269,8 +273,13 @@ class Client : public CefClient,
   std::map<int, PendingError> pending_errors_;  // errores de red por navegador
   // Contraseña detectada esperando que el usuario confirme si se guarda.
   struct PendingPassword {
-    std::string origin, user, pass;
+    std::string origin, url, user, pass;
   } pending_pw_;
+  // "Ir e ingresar": pestaña → (contraseña, cargas restantes para encontrar el login).
+  std::map<int, std::pair<int, int>> pending_login_;
+  void InjectPasswordScripts(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
+                             const std::string& url, int tab_id);
+  void FillPassword(CefRefPtr<CefFrame> frame, int id, bool submit);
   // Último código HTTP del documento principal por navegador (se escribe en IO).
   std::mutex status_lock_;
   std::map<int, int> main_status_;

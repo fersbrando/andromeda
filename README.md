@@ -28,6 +28,13 @@ interfaz y las funciones son propias.
 - **Historial**, **favoritos** y **contraseñas** (cifradas con AES-256-GCM y guardadas solo
   después de confirmar), cada uno con su página: `andromeda://history`, `andromeda://bookmarks`
   y `andromeda://passwords`.
+- **Contraseñas completas**: en los formularios de inicio de sesión aparece la lista de cuentas
+  guardadas del sitio; desde `andromeda://passwords` se puede "Ir e ingresar", editar, ver el
+  historial de cambios (fecha, hora y contraseña anterior), exportar a CSV o JSON, importar desde
+  Chrome, Firefox o Bitwarden y generar un informe PDF A4 con el diseño de Andromeda.
+- **Capturas**: al tocar la cámara (o `Ctrl+Shift+S`) se elige recortar un área, el área visible o
+  la página completa. En `andromeda://screenshots` se ven todas, filtradas por fecha, sitio o tipo,
+  y se pueden abrir, copiar, eliminar o abrir su carpeta.
 - **Buscadores editables**: agregar, quitar y elegir el predeterminado.
 - **Nueva pestaña configurable**: galaxia animada o fondo simple, y mostrar u ocultar el logo,
   los atajos y las páginas más visitadas.
@@ -43,7 +50,7 @@ interfaz y las funciones son propias.
 | `Ctrl+L` | Ir a la barra de direcciones |
 | `Ctrl+F` | Buscar en la página |
 | `Ctrl +` / `Ctrl -` / `Ctrl 0` | Zoom |
-| `Ctrl+Shift+S` | Captura de pantalla (se guarda en `~/Imágenes/Andromeda`) |
+| `Ctrl+Shift+S` | Captura: recortar, área visible o página completa (en `~/Imágenes/Andromeda`) |
 | `F12`, `Ctrl+Shift+I` | Herramientas de desarrollador |
 | `F5`, `Ctrl+R`, `Ctrl+Shift+R` | Recargar (la última opción ignora la caché) |
 | `Alt+←` / `Alt+→` | Atrás / adelante |

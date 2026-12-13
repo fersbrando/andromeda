@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Capturas</title>
+<link rel="icon" href="andromeda://ui/img/logo.svg">
+<link rel="stylesheet" href="andromeda://ui/css/theme.css">
+<link rel="stylesheet" href="andromeda://ui/css/pages.css">
+<style>
+  .page { max-width: 1100px; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters input[type=search] { flex: 1; min-width: 200px; }
+  .filters select, .filters input[type=date] { min-width: 150px; }
+  input[type=date] { background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+    padding: 8px 10px; color-scheme: dark; }
+  .stats { color: var(--muted); font-size: 13px; margin: 6px 0 4px; display: flex; align-items: center; gap: 12px; }
+  .selbar { display: none; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 10px; margin: 10px 0;
+    background: rgba(91, 108, 255, .14); border: 1px solid rgba(140, 125, 255, .4); }
+  .selbar.show { display: flex; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+  .shot { background: rgba(20, 23, 40, .86); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    display: flex; flex-direction: column; transition: border-color .15s, transform .15s; }
+  .shot:hover { border-color: #3a4066; transform: translateY(-1px); }
+  .shot.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .thumb { position: relative; height: 150px; background: #090b14; cursor: zoom-in; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+  .thumb .chk { position: absolute; top: 8px; left: 8px; width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  .thumb .chip { position: absolute; top: 8px; right: 8px; display: flex; align-items: center; gap: 4px;
+    background: rgba(13, 15, 26, .85); color: var(--text); }
+  .info { padding: 10px 12px 6px; min-width: 0; }
+  .info b { display: block; font-weight: 500; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info small { display: block; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acts { display: flex; gap: 2px; padding: 0 6px 6px; }
+  .acts .sp { flex: 1; }
+  .viewer .dlg { width: min(1100px, calc(100vw - 40px)); padding: 16px; }
+  .viewer img { display: block; max-width: 100%; max-height: calc(100vh - 200px); margin: 0 auto; border-radius: 8px; }
+  .viewer .head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .viewer .head .t { flex: 1; min-width: 0; }
+  .viewer .head small { color: var(--muted); display: block; }
+</style>
+</head>
+<body>
+<canvas id="bg-stars"></canvas>
+<nav class="side"></nav>
+<main><div class="page">
+  <h1><i class="icon lg i-camera"></i> Capturas</h1>
+  <div class="filters">
+    <input type="search" id="q" placeholder="Buscar por título o sitio">
+    <select id="when">
+      <option value="all">Todas las fechas</option>
+      <option value="today">Hoy</option>
+      <option value="yesterday">Ayer</option>
+      <option value="7">Últimos 7 días</option>
+      <option value="30">Últimos 30 días</option>
+      <option value="year">Este año</option>
+      <option value="date">Elegir un día…</option>
+    </select>
+    <input type="date" id="date" style="display:none">
+    <select id="site"></select>
+    <select id="mode">
+      <option value="">Todos los tipos</option>
+      <option value="crop">Recortes</option>
+      <option value="visible">Área visible</option>
+      <option value="full">Página completa</option>
+    </select>
+    <button id="folder"><i class="icon sm i-folder-open"></i>Abrir carpeta</button>
+  </div>
+  <div class="stats"><span id="stats"></span><span class="sp" style="flex:1"></span>
+    <span>Nueva captura: botón de cámara o <kbd>Ctrl+Shift+S</kbd></span></div>
+  <div class="selbar" id="selbar">
+    <span id="selcount"></span><span style="flex:1"></span>
+    <button id="selall">Seleccionar todas las visibles</button>
+    <button id="selnone">Quitar selección</button>
+    <button class="primary" id="seldel"><i class="icon sm i-trash-2"></i>Eliminar</button>
+  </div>
+  <div class="notice" id="notice"></div>
+  <div id="list"></div>
+</div></main>
+
+<div class="modal viewer" id="viewer"><div class="dlg">
+  <div class="head">
+    <div class="t"><b id="v-title"></b><small id="v-meta"></small></div>
+    <span id="v-acts" style="display:flex;gap:2px"></span>
+    <button class="ibtn" data-close title="Cerrar (Esc)"><i class="icon sm i-x" data-close></i></button>
+  </div>
+  <img id="v-img" alt="">
+</div></div>
+
+<script src="andromeda://ui/js/bridge.js"></script>
+<script src="andromeda://ui/js/galaxy.js"></script>
+<script src="andromeda://ui/js/common.js"></script>
+<script src="andromeda://ui/js/nav.js"></script>
+<script>
+'use strict';
+const U = AndromedaUI;
+const $ = (id) => document.getElementById(id);
+const MODES = { crop: ['i-crop', 'Recorte'], visible: ['i-monitor', 'Área visible'], full: ['i-scroll-text', 'Página completa'] };
+const src = (s) => 'andromeda://shots/' + encodeURIComponent(s.file);
+const siteOf = (s) => s.url && /^https?:/.test(s.url) ? U.host(s.url) : (s.url ? s.url.split('/')[2] || s.url : '');
+const mb = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+let all = [];
+const selected = new Set();
+let current = [];
+
+function notice(text, err) {
+  const n = $('notice');
+  n.textContent = text; n.className = 'notice' + (err ? ' err' : ''); n.style.display = 'block';
+  clearTimeout(notice.t); notice.t = setTimeout(() => { n.style.display = 'none'; }, 6000);
+}
+
+async function load() {
+  all = await andromeda.call('screenshots.list');
+  for (const f of [...selected]) if (!all.some((s) => s.file === f)) selected.delete(f);
+  const sites = {};
+  for (const s of all) { const h = siteOf(s); sites[h] = (sites[h] || 0) + 1; }
+  const sel = $('site'), prev = sel.value;
+  sel.innerHTML = '<option value="*">Todos los sitios</option>';
+  for (const h of Object.keys(sites).sort((a, b) => sites[b] - sites[a] || a.localeCompare(b))) {
+    const o = document.createElement('option');
+    o.value = h || '-'; o.textContent = `${h || 'Sin sitio'} (${sites[h]})`;
+    sel.appendChild(o);
+  }
+  sel.value = [...sel.options].some((o) => o.value === prev) ? prev : '*';
+  render();
+}
+
+function matchDate(t) {
+  const w = $('when').value;
+  if (w === 'all') return true;
+  const d = new Date(t), now = new Date();
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const today = startOf(now);
+  if (w === 'today') return t >= today;
+  if (w === 'yesterday') return t >= today - 864e5 && t < today;
+  if (w === '7' || w === '30') return t >= today - (Number(w) - 1) * 864e5;
+  if (w === 'year') return d.getFullYear() === now.getFullYear();
+  if (w === 'date') {
+    if (!$('date').value) return true;
+    const [y, m, dd] = $('date').value.split('-').map(Number);
+    const s = new Date(y, m - 1, dd).getTime();
+    return t >= s && t < s + 864e5;
+  }
+  return true;
+}
+
+function render() {
+  const q = $('q').value.toLowerCase(), site = $('site').value, mode = $('mode').value;
+  current = all.filter((s) => matchDate(s.time) &&
+    (site === '*' || (siteOf(s) || '-') === site) && (!mode || s.mode === mode) &&
+    (!q || (s.title + ' ' + s.url + ' ' + s.file).toLowerCase().includes(q)));
+  const total = current.reduce((a, s) => a + (s.bytes || 0), 0);
+  $('stats').textContent = current.length === all.length
+    ? `${all.length} capturas · ${mb(total)}`
+    : `${current.length} de ${all.length} capturas · ${mb(total)}`;
+  const list = $('list');
+  list.innerHTML = '';
+  if (!current.length) {
+    list.innerHTML = `<div class="empty">${all.length ? 'No hay capturas con estos filtros.' : 'Todavía no hay capturas. Tocá el botón de cámara de la barra para hacer la primera.'}</div>`;
+    updateSel(); return;
+  }
+  let day = '', grid = null;
+  for (const s of current) {
+    const dname = U.day(s.time);
+    if (dname !== day) {
+      day = dname;
+      const h = document.createElement('div'); h.className = 'day'; h.textContent = dname;
+      grid = document.createElement('div'); grid.className = 'grid';
+      list.append(h, grid);
+    }
+    grid.appendChild(card(s));
+  }
+  updateSel();
+}
+
+// Botones de una captura: [abrir, copiar, ir al sitio] y [eliminar].
+function actions(s) {
+  const main = [
+    U.iconButton('i-external-link', 'Abrir en una pestaña', () => andromeda.call('screenshots.open', { file: s.file })),
+    U.iconButton('i-copy', 'Copiar imagen', () => copyImage(s))
+  ];
+  if (s.url && /^https?:/.test(s.url)) main.push(U.iconButton('i-globe', 'Ir al sitio', () => andromeda.call('tab.new', { url: s.url })));
+  return { main, del: U.iconButton('i-trash-2', 'Eliminar', () => remove([s.file]), 'danger') };
+}
+
+function card(s) {
+  const el = document.createElement('div');
+  el.className = 'shot' + (selected.has(s.file) ? ' sel' : '');
+  const m = MODES[s.mode];
+  el.innerHTML = `<div class="thumb"><img loading="lazy" alt=""><input type="checkbox" class="chk" title="Seleccionar">
+    ${m ? `<span class="chip"><i class="icon sm ${m[0]}"></i></span>` : ''}</div>
+    <div class="info"><b></b><small></small><small></small></div><div class="acts"><span class="sp"></span></div>`;
+  el.querySelector('img').src = src(s);
+  if (m) el.querySelector('.chip').append(m[1]);
+  const [b, s1, s2] = el.querySelectorAll('.info b, .info small');
+  b.textContent = s.title || siteOf(s) || s.file;
+  s1.textContent = siteOf(s) || 'Sitio desconocido';
+  s2.textContent = U.time(s.time) + (s.width ? ` · ${s.width}×${s.height}` : '') + (s.bytes ? ' · ' + mb(s.bytes) : '');
+  const chk = el.querySelector('.chk');
+  chk.checked = selected.has(s.file);
+  chk.onclick = (e) => {
+    e.stopPropagation();
+    chk.checked ? selected.add(s.file) : selected.delete(s.file);
+    el.classList.toggle('sel', chk.checked); updateSel();
+  };
+  el.querySelector('.thumb').onclick = () => view(s);
+  const acts = el.querySelector('.acts'), a = actions(s);
+  acts.prepend(...a.main);
+  acts.append(a.del);
+  return el;
+}
+
+function view(s) {
+  $('v-title').textContent = s.title || siteOf(s) || s.file;
+  $('v-meta').textContent = [s.url, U.dateTime(s.time), MODES[s.mode] && MODES[s.mode][1],
+    s.width ? `${s.width}×${s.height}` : '', s.bytes ? mb(s.bytes) : '', s.file].filter(Boolean).join(' · ');
+  $('v-img').src = src(s);
+  const a = actions(s); $('v-acts').innerHTML = ''; $('v-acts').append(...a.main, a.del);
+  $('viewer').classList.add('open');
+  $('viewer').dataset.file = s.file;
+}
+
+async function copyImage(s) {
+  try {
+    const blob = await (await fetch(src(s))).blob();
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    notice('Imagen copiada al portapapeles.');
+  } catch (e) { notice('No se pudo copiar la imagen: ' + e.message, true); }
+}
+
+async function remove(files) {
+  const msg = files.length === 1 ? '¿Eliminar esta captura? Se borra el archivo del disco.'
+    : `¿Eliminar ${files.length} capturas? Se borran los archivos del disco.`;
+  if (!confirm(msg)) return;
+  await andromeda.call('screenshots.remove', { files });
+  files.forEach((f) => selected.delete(f));
+  $('viewer').classList.remove('open');
+  notice(files.length === 1 ? 'Captura eliminada.' : `${files.length} capturas eliminadas.`);
+  load();
+}
+
+function updateSel() {
+  $('selbar').classList.toggle('show', selected.size > 0);
+  $('selcount').textContent = selected.size === 1 ? '1 captura seleccionada' : `${selected.size} capturas seleccionadas`;
+}
+$('selall').onclick = () => { current.forEach((s) => selected.add(s.file)); render(); };
+$('selnone').onclick = () => { selected.clear(); render(); };
+$('seldel').onclick = () => remove([...selected]);
+
+$('viewer').addEventListener('click', (e) => {
+  if (e.target === $('viewer') || e.target.hasAttribute('data-close')) $('viewer').classList.remove('open');
+});
+document.addEventListener('keydown', (e) => {
+  if (!$('viewer').classList.contains('open')) return;
+  if (e.key === 'Escape') $('viewer').classList.remove('open');
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const i = current.findIndex((s) => s.file === $('viewer').dataset.file);
+    const n = current[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    if (n) view(n);
+  }
+});
+
+$('when').onchange = () => { $('date').style.display = $('when').value === 'date' ? '' : 'none'; render(); };
+['q', 'date'].forEach((id) => $(id).addEventListener('input', render));
+['site', 'mode'].forEach((id) => $(id).addEventListener('change', render));
+$('folder').onclick = () => andromeda.call('screenshots.folder');
+window.addEventListener('focus', load);  // al volver de otra pestaña, refrescar
+load();
+U.stars();
+</script>
+</body>
+</html>

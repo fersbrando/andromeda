@@ -5,6 +5,7 @@
     ['andromeda://history/', 'i-history', 'Historial'],
     ['andromeda://bookmarks/', 'i-bookmark', 'Favoritos'],
     ['andromeda://passwords/', 'i-key-round', 'Contraseñas'],
+    ['andromeda://screenshots/', 'i-camera', 'Capturas'],
     null,
     ['andromeda://settings/#privacidad', 'i-shield-check', 'Privacidad y registros'],
     ['andromeda://settings/#busqueda', 'i-search', 'Búsqueda'],

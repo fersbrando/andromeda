@@ -18,7 +18,10 @@
 - [x] Buscadores editables (agregar, quitar, predeterminado)
 - [x] Nueva pestaña configurable (galaxia o simple, logo, atajos, más visitadas)
 - [x] Contraseñas cifradas: guardar con confirmación y `andromeda://passwords`
-- [ ] Autocompletar contraseñas guardadas
+- [x] Autocompletar contraseñas: lista de cuentas del sitio en el formulario de login
+- [x] Contraseñas: "Ir e ingresar", edición, historial de cambios con fecha y hora
+- [x] Contraseñas: exportar CSV/JSON, importar (Chrome, Firefox, Bitwarden) e informe PDF A4
+- [x] Capturas: recortar, área visible o página completa, y `andromeda://screenshots` con filtros
 - [x] Temas de sitios: Google con colores de Andromeda
 
 ## M31 beta

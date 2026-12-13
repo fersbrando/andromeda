@@ -6,6 +6,12 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <sys/stat.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <thread>
+extern char** environ;
 
 #include "include/base/cef_callback.h"
 #include "include/cef_app.h"
@@ -92,9 +98,9 @@ std::string ReadUiFile(const std::string& rel) {
   return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
-std::string PicturesDir() {
+std::string UserDir(const char* kind, const char* fallback) {
   std::string dir;
-  if (FILE* p = popen("xdg-user-dir PICTURES 2>/dev/null", "r")) {
+  if (FILE* p = popen((std::string("xdg-user-dir ") + kind + " 2>/dev/null").c_str(), "r")) {
     char buf[1024] = {0};
     if (fgets(buf, sizeof(buf), p)) dir = buf;
     pclose(p);
@@ -102,15 +108,63 @@ std::string PicturesDir() {
   while (!dir.empty() && (dir.back() == '\n' || dir.back() == '\r')) dir.pop_back();
   const char* home_env = std::getenv("HOME");
   const std::string home = home_env ? home_env : "/tmp";
-  // xdg-user-dir devuelve $HOME cuando la carpeta de imágenes no está definida.
-  if (dir.empty() || dir == home || dir == home + "/") dir = home + "/Pictures";
-  return dir + "/Andromeda";
+  if (dir.empty() || dir == home || dir == home + "/") dir = home + "/" + fallback;
+  return dir;
+}
+
+std::string Today() {
+  char buf[16];
+  std::time_t now = std::time(nullptr);
+  std::strftime(buf, sizeof(buf), "%Y%m%d", std::localtime(&now));
+  return buf;
+}
+
+// Diálogo de archivo del sistema → función con la ruta elegida ("" si se canceló).
+// Con ext (".pdf", ".csv"...) la ruta termina siempre en esa extensión, una sola vez.
+class FileDialog : public CefRunFileDialogCallback {
+ public:
+  explicit FileDialog(std::function<void(std::string)> fn, std::string ext = "")
+      : fn_(std::move(fn)), ext_(std::move(ext)) {}
+  void OnFileDialogDismissed(const std::vector<CefString>& paths) override {
+    std::string p = paths.empty() ? "" : paths[0].ToString();
+    if (!p.empty() && !ext_.empty()) {
+      auto ends = [&](const std::string& s) {
+        return p.size() >= s.size() && p.compare(p.size() - s.size(), s.size(), s) == 0;
+      };
+      while (ends(ext_ + ext_)) p.resize(p.size() - ext_.size());
+      if (!ends(ext_)) p += ext_;
+    }
+    fn_(p);
+  }
+ private:
+  std::function<void(std::string)> fn_;
+  std::string ext_;
+  IMPLEMENT_REFCOUNTING(FileDialog);
+};
+
+class PdfDone : public CefPdfPrintCallback {
+ public:
+  explicit PdfDone(std::function<void(std::string, bool)> fn) : fn_(std::move(fn)) {}
+  void OnPdfPrintFinished(const CefString& path, bool ok) override { fn_(path.ToString(), ok); }
+ private:
+  std::function<void(std::string, bool)> fn_;
+  IMPLEMENT_REFCOUNTING(PdfDone);
+};
+
+bool WritePrivateFile(const std::string& path, const std::string& data) {
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  if (!out) return false;
+  out << data;
+  out.close();
+  chmod(path.c_str(), 0600);  // contiene contraseñas en claro
+  return static_cast<bool>(out);
 }
 
 // Recibe el resultado de Page.captureScreenshot y guarda el PNG.
 class ScreenshotObserver : public CefDevToolsMessageObserver {
  public:
-  explicit ScreenshotObserver(int message_id) : message_id_(message_id) {}
+  ScreenshotObserver(int message_id, std::string url, std::string title, std::string mode)
+      : message_id_(message_id), url_(std::move(url)), title_(std::move(title)), mode_(std::move(mode)) {}
   void set_registration(CefRefPtr<CefRegistration> r) { registration_ = r; }
 
   void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int message_id, bool success,
@@ -124,16 +178,32 @@ class ScreenshotObserver : public CefDevToolsMessageObserver {
         if (png) {
           std::vector<char> bytes(png->GetSize());
           png->GetData(bytes.data(), bytes.size(), 0);
-          const std::string dir = PicturesDir();
+          const std::string dir = Store::ScreenshotsDir();
           std::error_code ec;
           std::filesystem::create_directories(dir, ec);
           char name[64];
           std::time_t now = std::time(nullptr);
-          std::strftime(name, sizeof(name), "captura-%Y%m%d-%H%M%S.png", std::localtime(&now));
-          const std::string path = dir + "/" + name;
+          std::strftime(name, sizeof(name), "captura-%Y%m%d-%H%M%S", std::localtime(&now));
+          std::string file = std::string(name) + ".png";
+          for (int n = 2; std::filesystem::exists(dir + "/" + file, ec); ++n)
+            file = std::string(name) + "-" + std::to_string(n) + ".png";
+          const std::string path = dir + "/" + file;
           std::ofstream out(path, std::ios::binary);
           out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-          if (out) message = "Captura guardada en " + path;
+          out.close();
+          if (out) {
+            // Ancho y alto desde la cabecera IHDR del PNG.
+            auto be32 = [&](size_t o) {
+              return bytes.size() < o + 4 ? 0 : (static_cast<unsigned char>(bytes[o]) << 24) |
+                     (static_cast<unsigned char>(bytes[o + 1]) << 16) |
+                     (static_cast<unsigned char>(bytes[o + 2]) << 8) | static_cast<unsigned char>(bytes[o + 3]);
+            };
+            Store::Get().AddScreenshot(file, url_, title_, mode_, be32(16), be32(20));
+            static const std::map<std::string, std::string> kNames = {
+                {"crop", "Recorte"}, {"visible", "Captura"}, {"full", "Página completa"}};
+            auto it = kNames.find(mode_);
+            message = (it != kNames.end() ? it->second : "Captura") + " guardada en " + path;
+          }
         }
       }
     }
@@ -147,6 +217,7 @@ class ScreenshotObserver : public CefDevToolsMessageObserver {
 
  private:
   int message_id_;
+  std::string url_, title_, mode_;
   CefRefPtr<CefRegistration> registration_;
   IMPLEMENT_REFCOUNTING(ScreenshotObserver);
 };
@@ -635,6 +706,7 @@ bool Client::DoClose(CefRefPtr<CefBrowser> browser) {
 
 void Client::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   router_->OnBeforeClose(browser);
+  pending_shot_.erase(browser->GetIdentifier());
   if (MainWindow* w = Browser::Get().main()) w->OnBrowserClosed(browser);
   Browser::Get().OnBrowserDestroyed();
 }
@@ -698,17 +770,62 @@ void Client::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
     Tab* t = w->FindByBrowser(browser);
     Store::Get().AddVisit(url, t ? t->title : "");
     w->PushState();  // estado de favorito de la nueva URL
-    if (Settings::Get().GetBool("save_passwords")) {
-      static const std::string capture = ReadUiFile("js/password-capture.js");
-      if (!capture.empty())
-        frame->ExecuteJavaScript(capture, "andromeda://ui/js/password-capture.js", 0);
-    }
+    InjectPasswordScripts(browser, frame, url, t ? t->id : -1);
     return;
   }
   // Respuestas HTTP de error (4xx/5xx) → página propia de Andromeda.
   if (!Settings::Get().browser_error_pages) return;
   if (Browser::Get().ConsumeOriginalAllowance(id)) return;
   ShowErrorPage(frame, "http", http_status, "", url);
+}
+
+void Client::InjectPasswordScripts(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
+                                   const std::string& url, int tab_id) {
+  Store& store = Store::Get();
+  const std::string origin = Store::OriginOf(url);
+  // Detección de inicios de sesión para ofrecer guardar.
+  if (Settings::Get().GetBool("save_passwords")) {
+    static const std::string capture = ReadUiFile("js/password-capture.js");
+    if (!capture.empty())
+      frame->ExecuteJavaScript(capture, "andromeda://ui/js/password-capture.js", 0);
+  }
+  // Lista de usuarios guardados para este sitio (solo nombres, nunca contraseñas).
+  CefRefPtr<CefListValue> users = store.UsersFor(origin);
+  if (users->GetSize() > 0) {
+    static const std::string fill = ReadUiFile("js/password-fill.js");
+    if (!fill.empty()) {
+      CefRefPtr<CefValue> v = CefValue::Create();
+      v->SetList(users);
+      frame->ExecuteJavaScript(fill + "(" + CefWriteJSON(v, JSON_WRITER_DEFAULT).ToString() + ");",
+                               "andromeda://ui/js/password-fill.js", 0);
+    }
+  }
+  // "Ir e ingresar" desde andromeda://passwords.
+  auto it = pending_login_.find(tab_id);
+  if (it != pending_login_.end()) {
+    Store::Credential c;
+    if (store.GetCredential(it->second.first, c) && c.origin == origin) {
+      FillPassword(frame, c.id, /*submit=*/true);
+      pending_login_.erase(it);
+    } else if (--it->second.second <= 0) {
+      pending_login_.erase(it);
+    }
+  }
+}
+
+void Client::FillPassword(CefRefPtr<CefFrame> frame, int id, bool submit) {
+  Store::Credential c;
+  if (!Store::Get().GetCredential(id, c)) return;
+  CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
+  d->SetString("user", c.user);
+  d->SetString("pass", Store::Get().RevealPassword(id));
+  d->SetBool("submit", submit);
+  // Se reintenta unos segundos: muchos formularios se crean después de cargar.
+  frame->ExecuteJavaScript(
+      "(function(d,n){function go(){if(window.__andromedaFill&&window.__andromedaFill(d))return;"
+      "if(n-->0)setTimeout(go,300);}go();})(" + Json(d) + ",20);",
+      "andromeda://ui/js/password-fill.js", 0);
+  Store::Get().MarkUsed(id, frame->GetURL().ToString());
 }
 
 void Client::ShowErrorPage(CefRefPtr<CefFrame> frame, const std::string& type, int code,
@@ -764,18 +881,61 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
     CefRefPtr<CefValue> v = CefParseJSON(msg.substr(13), JSON_PARSER_RFC);
     if (!v || v->GetType() != VTYPE_DICTIONARY) return true;
     // El origen sale de la URL real de la pestaña, nunca del mensaje.
-    CefURLParts parts;
-    if (!CefParseURL(browser->GetMainFrame()->GetURL(), parts)) return true;
-    std::string origin = CefString(&parts.origin).ToString();
-    while (!origin.empty() && origin.back() == '/') origin.pop_back();
+    const std::string page = browser->GetMainFrame()->GetURL().ToString();
+    const std::string origin = Store::OriginOf(page);
+    if (origin.empty()) return true;
     const std::string user = v->GetDictionary()->GetString("user").ToString();
     const std::string pass = v->GetDictionary()->GetString("pass").ToString();
     if (pass.empty() || Store::Get().HasPassword(origin, user, pass)) return true;
-    pending_pw_ = {origin, user, pass};
+    bool exists = false;
+    auto users = Store::Get().UsersFor(origin);
+    for (size_t i = 0; i < users->GetSize(); ++i)
+      if (users->GetDictionary(i)->GetString("user").ToString() == user) exists = true;
+    pending_pw_ = {origin, page, user, pass};
     CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
     d->SetString("origin", origin);
     d->SetString("user", user);
+    d->SetBool("update", exists);
     w->SendCommand("password-prompt", Json(d));
+    return true;
+  }
+  // Selector de captura (screenshot-picker.js): solo vale con el nonce que generó el navegador.
+  if (msg.rfind("andromeda:shot:", 0) == 0) {
+    auto it = pending_shot_.find(browser->GetIdentifier());
+    if (it == pending_shot_.end()) return true;
+    CefRefPtr<CefValue> v = CefParseJSON(msg.substr(15), JSON_PARSER_RFC);
+    if (!v || v->GetType() != VTYPE_DICTIONARY) return true;
+    CefRefPtr<CefDictionaryValue> d = v->GetDictionary();
+    if (d->GetString("nonce").ToString() != it->second) return true;
+    pending_shot_.erase(it);
+    const std::string mode = d->GetString("mode").ToString();
+    MainWindow* w = Browser::Get().main();
+    if (mode == "gallery") {
+      if (w) w->NewTab("andromeda://screenshots/");
+    } else if (mode == "visible") {
+      CaptureScreenshot(browser, mode, nullptr);
+    } else if (mode == "full" || mode == "crop") {
+      // Valores numéricos de JSON: pueden llegar como int o double.
+      CefRefPtr<CefDictionaryValue> clip = CefDictionaryValue::Create();
+      for (const char* k : {"x", "y", "w", "h"}) {
+        const double n = d->GetType(k) == VTYPE_INT ? d->GetInt(k)
+                         : d->GetType(k) == VTYPE_DOUBLE ? d->GetDouble(k) : 0;
+        clip->SetDouble(k, n);
+      }
+      CaptureScreenshot(browser, mode, clip);
+    }
+    return true;
+  }
+  // El usuario eligió una cuenta en la lista del formulario (password-fill.js).
+  if (msg.rfind("andromeda:pwfill:", 0) == 0) {
+    MainWindow* w = Browser::Get().main();
+    if (!w || !w->FindByBrowser(browser)) return true;
+    const int id = std::atoi(msg.c_str() + 17);
+    Store::Credential c;
+    // Solo se completa si la contraseña pertenece al sitio que está abierto.
+    if (Store::Get().GetCredential(id, c) &&
+        c.origin == Store::OriginOf(browser->GetMainFrame()->GetURL().ToString()))
+      FillPassword(browser->GetMainFrame(), id, /*submit=*/false);
     return true;
   }
   return false;
@@ -904,13 +1064,46 @@ bool Client::OnResourceResponse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFram
 }
 
 void Client::TakeScreenshot(CefRefPtr<CefBrowser> browser) {
+  static const std::string picker = ReadUiFile("js/screenshot-picker.js");
+  if (picker.empty()) { CaptureScreenshot(browser, "visible", nullptr); return; }
+  // Nonce aleatorio: solo el selector inyectado por el navegador puede pedir la captura.
+  unsigned char raw[16];
+  std::ifstream rnd("/dev/urandom", std::ios::binary);
+  rnd.read(reinterpret_cast<char*>(raw), sizeof(raw));
+  static const char kHex[] = "0123456789abcdef";
+  std::string nonce;
+  for (unsigned char c : raw) { nonce += kHex[c >> 4]; nonce += kHex[c & 15]; }
+  pending_shot_[browser->GetIdentifier()] = nonce;
+  CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
+  d->SetString("nonce", nonce);
+  browser->GetMainFrame()->ExecuteJavaScript(picker + "(" + Json(d) + ");",
+                                             "andromeda://ui/js/screenshot-picker.js", 0);
+  browser->GetHost()->SetFocus(true);
+}
+
+void Client::CaptureScreenshot(CefRefPtr<CefBrowser> browser, const std::string& mode,
+                               CefRefPtr<CefDictionaryValue> clip) {
   static int next_id = 1000;
   const int id = ++next_id;
-  CefRefPtr<ScreenshotObserver> obs = new ScreenshotObserver(id);
+  MainWindow* w = Browser::Get().main();
+  Tab* t = w ? w->FindByBrowser(browser) : nullptr;
+  CefRefPtr<ScreenshotObserver> obs = new ScreenshotObserver(
+      id, browser->GetMainFrame()->GetURL().ToString(), t ? t->title : "", mode);
   obs->set_registration(browser->GetHost()->AddDevToolsMessageObserver(obs));
   CefRefPtr<CefDictionaryValue> params = CefDictionaryValue::Create();
   params->SetString("format", "png");
-  params->SetBool("captureBeyondViewport", false);
+  if (clip) {
+    CefRefPtr<CefDictionaryValue> c = CefDictionaryValue::Create();
+    c->SetDouble("x", std::max(0.0, clip->GetDouble("x")));
+    c->SetDouble("y", std::max(0.0, clip->GetDouble("y")));
+    c->SetDouble("width", std::clamp(clip->GetDouble("w"), 1.0, 16000.0));
+    c->SetDouble("height", std::clamp(clip->GetDouble("h"), 1.0, 16000.0));
+    c->SetDouble("scale", 1);
+    params->SetDictionary("clip", c);
+    params->SetBool("captureBeyondViewport", true);
+  } else {
+    params->SetBool("captureBeyondViewport", false);
+  }
   browser->GetHost()->ExecuteDevToolsMethod(id, "Page.captureScreenshot", params);
 }
 
@@ -994,6 +1187,94 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
     callback->Success(JsonString(store.RevealPassword(args->GetInt("id"))));
     return true;
   }
+  if (cmd == "passwords.history") { reply(store.PasswordHistory(args->GetInt("id"))); return true; }
+  if (cmd == "passwords.revealPrevious") {
+    callback->Success(JsonString(store.RevealPrevious(args->GetInt("id"), args->GetInt("index"))));
+    return true;
+  }
+  if (cmd == "passwords.update") {
+    const bool ok = store.UpdatePassword(args->GetInt("id"), args->GetString("user").ToString(),
+                                         args->GetString("pass").ToString());
+    ok ? callback->Success("true") : callback->Failure(400, "No se pudo guardar");
+    return true;
+  }
+  if (cmd == "passwords.add") {
+    const std::string r = store.SavePassword(args->GetString("url").ToString(),
+                                             args->GetString("user").ToString(),
+                                             args->GetString("pass").ToString(), "creada");
+    r.empty() ? callback->Failure(400, "Dirección o contraseña inválida, o ya existe igual")
+              : callback->Success(JsonString(r));
+    return true;
+  }
+  if (cmd == "passwords.report") { reply(store.PasswordsForReport()); return true; }
+  if (cmd == "passwords.export") {
+    const std::string format = args->GetString("format").ToString() == "json" ? "json" : "csv";
+    const std::string def = UserDir("DOWNLOAD", "Downloads") + "/andromeda-contraseñas-" + Today() + "." + format;
+    CefRefPtr<Callback> cb = callback;
+    browser->GetHost()->RunFileDialog(
+        FILE_DIALOG_SAVE, "Exportar contraseñas", def, {"." + format},
+        new FileDialog([cb, format](std::string path) {
+          if (path.empty()) { cb->Failure(499, "cancelado"); return; }
+          WritePrivateFile(path, Store::Get().ExportPasswords(format))
+              ? cb->Success(JsonString(path)) : cb->Failure(500, "No se pudo escribir el archivo");
+        }, "." + format));
+    return true;
+  }
+  if (cmd == "passwords.import") {
+    CefRefPtr<Callback> cb = callback;
+    browser->GetHost()->RunFileDialog(
+        FILE_DIALOG_OPEN, "Importar contraseñas", UserDir("DOWNLOAD", "Downloads") + "/",
+        {".csv", ".json"},
+        new FileDialog([cb](std::string path) {
+          if (path.empty()) { cb->Failure(499, "cancelado"); return; }
+          std::ifstream in(path, std::ios::binary);
+          std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+          cb->Success(Json(Store::Get().ImportPasswords(data)));
+        }));
+    return true;
+  }
+  if (cmd == "page.pdf") {
+    // Guarda la página interna que lo pide (por ejemplo, el informe) como PDF A4.
+    std::string name = args->GetString("name").ToString();
+    if (name.empty()) name = "andromeda-" + Today() + ".pdf";
+    CefRefPtr<Callback> cb = callback;
+    CefRefPtr<CefBrowser> target = browser;
+    browser->GetHost()->RunFileDialog(
+        FILE_DIALOG_SAVE, "Guardar PDF", UserDir("DOCUMENTS", "Documents") + "/" + name, {".pdf"},
+        new FileDialog([cb, target](std::string path) {
+          if (path.empty()) { cb->Failure(499, "cancelado"); return; }
+          CefPdfPrintSettings ps;
+          ps.paper_width = 8.27;    // A4 en pulgadas
+          ps.paper_height = 11.69;
+          ps.print_background = 1;
+          ps.prefer_css_page_size = 1;
+          ps.margin_type = PDF_PRINT_MARGIN_NONE;
+          target->GetHost()->PrintToPDF(path, ps, new PdfDone([cb](std::string p, bool ok) {
+            if (ok) chmod(p.c_str(), 0600);
+            ok ? cb->Success(JsonString(p)) : cb->Failure(500, "No se pudo generar el PDF");
+          }));
+        }, ".pdf"));
+    return true;
+  }
+  if (cmd == "screenshots.list") { reply(store.Screenshots()); return true; }
+  if (cmd == "screenshots.remove") {
+    if (auto files = args->GetList("files"))
+      for (size_t i = 0; i < files->GetSize(); ++i) store.RemoveScreenshot(files->GetString(i).ToString());
+    callback->Success("true");
+    return true;
+  }
+  if (cmd == "screenshots.folder") {
+    const std::string dir = Store::ScreenshotsDir();
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    // Sin shell: la ruta va como argumento directo de xdg-open.
+    pid_t pid;
+    char* argv[] = {const_cast<char*>("xdg-open"), const_cast<char*>(dir.c_str()), nullptr};
+    if (posix_spawnp(&pid, "xdg-open", nullptr, nullptr, argv, environ) == 0)
+      std::thread([pid] { int st; waitpid(pid, &st, 0); }).detach();  // sin zombis
+    callback->Success("true");
+    return true;
+  }
   if (cmd == "passwords.remove") { store.RemovePassword(args->GetInt("id")); callback->Success("true"); return true; }
 
   MainWindow* w = app.main();
@@ -1032,8 +1313,17 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
     w->PushState();
   } else if (cmd == "password.save") {
     if (!pending_pw_.pass.empty())
-      Store::Get().SavePassword(pending_pw_.origin, pending_pw_.user, pending_pw_.pass);
+      Store::Get().SavePassword(pending_pw_.url, pending_pw_.user, pending_pw_.pass);
     pending_pw_ = {};
+  } else if (cmd == "screenshots.open") {
+    const std::string f = args->GetString("file").ToString();
+    if (!f.empty() && f.find('/') == std::string::npos) w->NewTab("andromeda://shots/" + f);
+  } else if (cmd == "passwords.go") {
+    Store::Credential c;
+    if (Store::Get().GetCredential(args->GetInt("id"), c)) {
+      const int tab = w->NewTab(c.url.empty() ? c.origin : c.url);
+      pending_login_[tab] = {c.id, 4};
+    }
   } else if (cmd == "password.dismiss") {
     pending_pw_ = {};
   }
