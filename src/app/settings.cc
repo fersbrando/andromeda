@@ -48,6 +48,17 @@ void Settings::ApplyDefaults() {
       {"browser_error_pages", true},  {"theme_google", true},
       {"newtab_logo", true},          {"newtab_hotkeys", true},
       {"newtab_topsites", true},
+      // Interfaz: botones de la barra y menús de la barra de menú.
+      {"tb_home", false},             {"tb_history", true},
+      {"tb_bookmarks", true},         {"tb_passwords", false},
+      {"tb_screenshot", true},        {"tb_weight", true},
+      {"tb_devtools", false},         {"tb_newwindow", false},
+      {"mb_file", true},              {"mb_edit", true},
+      {"mb_view", true},              {"mb_history", true},
+      {"mb_bookmarks", true},         {"mb_tools", true},
+      {"mb_help", true},              {"weightbar", false},
+      {"tab_favicons", true},         {"theme_dirlist", true},
+      {"theme_devtools", true},       {"theme_viewsource", true},
   };
   for (auto& b : bools)
     if (!values_->HasKey(b.k)) values_->SetBool(b.k, b.v);
@@ -56,6 +67,8 @@ void Settings::ApplyDefaults() {
   if (!values_->HasKey("search_url"))
     values_->SetString("search_url", "https://duckduckgo.com/?q=%s");
   if (!values_->HasKey("newtab_style")) values_->SetString("newtab_style", "animado");
+  // Barra de menú: "alt" (se muestra con Alt), "always" o "never".
+  if (!values_->HasKey("menubar")) values_->SetString("menubar", "alt");
   // Motores de búsqueda editables por el usuario.
   if (!values_->HasKey("search_engines") || values_->GetType("search_engines") != VTYPE_LIST) {
     struct { const char* name; const char* url; } engines[] = {

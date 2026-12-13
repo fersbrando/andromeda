@@ -1,5 +1,7 @@
 #include "app/scheme.h"
 
+#include <algorithm>
+#include <cstring>
 #include <filesystem>
 
 #include "include/cef_parser.h"
@@ -30,6 +32,34 @@ std::string MimeFor(const std::string& path) {
   return m.empty() ? "application/octet-stream" : m;
 }
 
+// Lector de datos en memoria (los favicons no están en disco cuando no se guarda nada).
+class StringReader : public CefReadHandler {
+ public:
+  explicit StringReader(std::string data) : data_(std::move(data)) {}
+  size_t Read(void* ptr, size_t size, size_t n) override {
+    const size_t want = size * n;
+    const size_t got = std::min(want, data_.size() - pos_);
+    memcpy(ptr, data_.data() + pos_, got);
+    pos_ += got;
+    return size ? got / size : 0;
+  }
+  int Seek(int64_t offset, int whence) override {
+    int64_t base = whence == SEEK_CUR ? pos_ : whence == SEEK_END ? data_.size() : 0;
+    const int64_t p = base + offset;
+    if (p < 0 || p > static_cast<int64_t>(data_.size())) return -1;
+    pos_ = static_cast<size_t>(p);
+    return 0;
+  }
+  int64_t Tell() override { return static_cast<int64_t>(pos_); }
+  int Eof() override { return pos_ >= data_.size(); }
+  bool MayBlock() override { return false; }
+
+ private:
+  std::string data_;
+  size_t pos_ = 0;
+  IMPLEMENT_REFCOUNTING(StringReader);
+};
+
 class SchemeFactory : public CefSchemeHandlerFactory {
  public:
   CefRefPtr<CefResourceHandler> Create(CefRefPtr<CefBrowser>,
@@ -40,6 +70,21 @@ class SchemeFactory : public CefSchemeHandlerFactory {
     if (!CefParseURL(request->GetURL(), parts)) return nullptr;
     const std::string host = CefString(&parts.host).ToString();
     std::string path = CefString(&parts.path).ToString();
+
+    // andromeda://favicon/<host>: iconos de los sitios, solo para la interfaz y páginas internas.
+    if (host == "favicon") {
+      if (!frame || !IsInternalUrl(frame->GetURL().ToString())) return NotFound();
+      std::string png = Store::Get().Favicon(path.size() > 1 ? path.substr(1) : "");
+      if (png.empty()) return NotFound();
+      CefResponse::HeaderMap headers;
+      headers.insert({"Cache-Control", "max-age=86400"});
+      const std::string origin = request->GetHeaderByName("Origin").ToString();
+      if (origin.rfind(std::string(kScheme) + "://", 0) == 0)
+        headers.insert({"Access-Control-Allow-Origin", origin});
+      return new CefStreamResourceHandler(
+          200, "OK", "image/png", headers,
+          CefStreamReader::CreateForHandler(new StringReader(std::move(png))));
+    }
 
     // andromeda://shots/<archivo>.png: capturas guardadas, solo para páginas internas
     // (o abiertas directamente en una pestaña). Ningún sitio web puede incrustarlas.

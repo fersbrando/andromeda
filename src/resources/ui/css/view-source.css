@@ -1,0 +1,24 @@
+/* Andromeda — colores para las pestañas view-source: (código fuente). */
+:root { color-scheme: dark; }
+html, body { background: #0d0f1a !important; color: #c9cdea !important; }
+body { font: 12.5px/1.55 "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace !important; }
+table { border-collapse: collapse; }
+.line-gutter-backdrop { background: #0a0c16 !important; border-right: 1px solid #1c2036 !important; }
+td.line-number { color: #4a5078 !important; background: #0a0c16 !important; padding-right: 14px !important;
+  border-right: 1px solid #1c2036 !important; }
+td.line-number::before { color: #4a5078 !important; }
+td.line-content { padding-left: 14px !important; }
+tr:hover td.line-content { background: #141728; }
+.html-tag { color: #8c7dff !important; }
+.html-attribute-name { color: #ffcf8f !important; }
+.html-attribute-value, a.html-attribute-value { color: #4fd6a0 !important; }
+a.html-attribute-value:hover { color: #7ff0c2 !important; }
+.html-comment { color: #5f668f !important; font-style: italic; }
+.html-doctype { color: #8b92b8 !important; }
+.html-entity { color: #ff8fb3 !important; }
+.html-end-of-file { color: #4a5078 !important; }
+.html-pi { color: #6fd3ff !important; }
+a { color: #b9a8ff !important; }
+::selection { background: #3a2f8a; }
+.line-wrap-control, form:has(> label[for]) { background: #141728 !important; color: #8b92b8 !important;
+  border-bottom: 1px solid #262b45 !important; }

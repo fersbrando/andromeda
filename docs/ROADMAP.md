@@ -13,7 +13,13 @@
 - [x] Favoritos (`Ctrl+D`, `andromeda://bookmarks`)
 - [ ] Barra de favoritos y panel lateral
 - [ ] Descargas, con panel y `andromeda://downloads`
-- [ ] Menú principal desplegable y menú contextual propio
+- [x] Menú principal desplegable y menú contextual propio (colores de Andromeda)
+- [x] Barra de menú con `Alt` (Archivo, Editar, Ver, Historial, Favoritos, Herramientas, Ayuda)
+- [x] Configuración de la interfaz: qué menús y botones se muestran
+- [x] Varias ventanas (`Ctrl+N`) y arrastrar pestañas entre ventanas o afuera para separarlas
+- [x] Ver código fuente en una pestaña (`Ctrl+U`) e imprimir (`Ctrl+P`)
+- [x] Favicons en pestañas, historial, favoritos, contraseñas y nueva pestaña
+- [x] Estilos propios: listados de directorios, código fuente y DevTools (en su ventana)
 - [ ] Restaurar la sesión al abrir
 - [x] Buscadores editables (agregar, quitar, predeterminado)
 - [x] Nueva pestaña configurable (galaxia o simple, logo, atajos, más visitadas)
@@ -26,16 +32,16 @@
 
 ## M31 beta
 
-- [ ] **Información de la página** al estilo Firefox: general, medios, permisos, seguridad
+- [x] **Información de la página** al estilo Firefox: general, medios, permisos, seguridad
   y certificado, y cookies del sitio
-- [ ] **Peso del sitio**: bytes por tipo (HTML, JS, CSS, imágenes, video, fuentes), y carga
+- [x] **Peso del sitio**: bytes por tipo (HTML, JS, CSS, imágenes, video, fuentes), y carga
   con y sin multimedia para comparar
 - [ ] **Tracert**: ruta de red hasta el servidor del sitio, con latencia por salto y
   geolocalización opcional
-- [ ] Control de almacenamiento: cookies, localStorage, IndexedDB y caché por sitio
+- [x] Control de almacenamiento por sitio: cookies, uso y borrado (en información de la página)
 - [ ] Registro de navegación y de red consultable
 - [ ] Contraseña maestra y almacén del sistema (libsecret / KWallet)
-- [ ] Grupos de pestañas (colores y nombres) y juntar o separar ventanas
+- [ ] Grupos de pestañas (colores y nombres)
 - [ ] Barras laterales: marcadores, historial y paneles web
 - [ ] Sistema de complementos (ver `plugins/README.md`)
   - [ ] Servidor de desarrollo local: PHP + MySQL/MariaDB + Node/Vue

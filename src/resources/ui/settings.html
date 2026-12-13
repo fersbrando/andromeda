@@ -77,6 +77,71 @@
     </div>
   </section>
 
+  <section id="interfaz">
+    <h1><i class="icon lg i-sliders-horizontal"></i> Interfaz <span class="saved" id="saved2">Guardado</span></h1>
+    <p class="muted">Elegí qué menús y botones se muestran. Los cambios se aplican al instante en todas las ventanas.</p>
+    <h2>Barra de menú</h2>
+    <div class="card">
+      <div class="row"><div class="t">Mostrar la barra de menú
+        <small>Con "Al apretar Alt", la barra aparece al soltar Alt y se esconde al usar un menú.</small></div>
+        <select id="menubar"><option value="alt">Al apretar Alt</option><option value="always">Siempre</option><option value="never">Nunca</option></select></div>
+      <div class="row"><div class="t">Archivo<small>Nueva pestaña o ventana, abrir archivo, PDF, imprimir, salir. Alt+A</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_file"><span></span></label></div>
+      <div class="row"><div class="t">Editar<small>Deshacer, copiar, pegar, buscar en la página. Alt+E</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_edit"><span></span></label></div>
+      <div class="row"><div class="t">Ver<small>Zoom, pantalla completa, barras, código fuente. Alt+V</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_view"><span></span></label></div>
+      <div class="row"><div class="t">Historial<small>Atrás, adelante y las últimas páginas visitadas. Alt+H</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_history"><span></span></label></div>
+      <div class="row"><div class="t">Favoritos<small>Agregar la página y abrir tus favoritos. Alt+F</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_bookmarks"><span></span></label></div>
+      <div class="row"><div class="t">Herramientas<small>Contraseñas, capturas, información, peso, DevTools. Alt+R</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_tools"><span></span></label></div>
+      <div class="row"><div class="t">Ayuda<small>Atajos, licencia y acerca de Andromeda. Alt+Y</small></div>
+        <label class="switch"><input type="checkbox" data-key="mb_help"><span></span></label></div>
+    </div>
+    <h2>Botones de la barra de herramientas</h2>
+    <div class="card">
+      <div class="row"><i class="icon i-house" style="margin-right:10px;color:var(--muted)"></i><div class="t">Inicio<small>Vuelve a la nueva pestaña.</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_home"><span></span></label></div>
+      <div class="row"><i class="icon i-history" style="margin-right:10px;color:var(--muted)"></i><div class="t">Historial<small>Abre el historial (Ctrl+H).</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_history"><span></span></label></div>
+      <div class="row"><i class="icon i-bookmark" style="margin-right:10px;color:var(--muted)"></i><div class="t">Favoritos<small>Abre los favoritos (Ctrl+Shift+O).</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_bookmarks"><span></span></label></div>
+      <div class="row"><i class="icon i-key-round" style="margin-right:10px;color:var(--muted)"></i><div class="t">Contraseñas<small>Abre el administrador de contraseñas.</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_passwords"><span></span></label></div>
+      <div class="row"><i class="icon i-camera" style="margin-right:10px;color:var(--muted)"></i><div class="t">Captura de pantalla<small>Recorte, área visible o página completa (Ctrl+Shift+S).</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_screenshot"><span></span></label></div>
+      <div class="row"><i class="icon i-gauge" style="margin-right:10px;color:var(--muted)"></i><div class="t">Peso del sitio<small>Muestra u oculta la barra de peso (Ctrl+Shift+E).</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_weight"><span></span></label></div>
+      <div class="row"><i class="icon i-code-xml" style="margin-right:10px;color:var(--muted)"></i><div class="t">Herramientas de desarrollador<small>Abre DevTools en su ventana (F12).</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_devtools"><span></span></label></div>
+      <div class="row"><i class="icon i-app-window" style="margin-right:10px;color:var(--muted)"></i><div class="t">Nueva ventana<small>Abre otra ventana de Andromeda (Ctrl+N).</small></div>
+        <label class="switch"><input type="checkbox" data-key="tb_newwindow"><span></span></label></div>
+    </div>
+    <h2>Pestañas y barras</h2>
+    <div class="card">
+      <div class="row"><i class="icon i-globe" style="margin-right:10px;color:var(--muted)"></i><div class="t">Iconos de los sitios<small>Muestra el favicon de cada sitio en las pestañas, el historial, los favoritos y las contraseñas.</small></div>
+        <label class="switch"><input type="checkbox" data-key="tab_favicons"><span></span></label></div>
+      <div class="row"><i class="icon i-gauge" style="margin-right:10px;color:var(--muted)"></i><div class="t">Barra de peso del sitio<small>Muestra cuánto pesa la página por tipo de archivo y permite recargar sin multimedia.</small></div>
+        <label class="switch"><input type="checkbox" data-key="weightbar"><span></span></label></div>
+    </div>
+    <h2>Estilos de Andromeda</h2>
+    <div class="card">
+      <div class="row"><i class="icon i-folder" style="margin-right:10px;color:var(--muted)"></i><div class="t">Listados de directorios<small>Da estilo a los índices de carpetas de servidores (Apache, nginx, Python) y de archivos locales.</small></div>
+        <label class="switch"><input type="checkbox" data-key="theme_dirlist"><span></span></label></div>
+      <div class="row"><i class="icon i-file-code" style="margin-right:10px;color:var(--muted)"></i><div class="t">Código fuente<small>Colores de Andromeda en las pestañas view-source:.</small></div>
+        <label class="switch"><input type="checkbox" data-key="theme_viewsource"><span></span></label></div>
+      <div class="row"><i class="icon i-code-xml" style="margin-right:10px;color:var(--muted)"></i><div class="t">Herramientas de desarrollador<small>Tema oscuro con los colores de Andromeda en DevTools.</small></div>
+        <label class="switch"><input type="checkbox" data-key="theme_devtools"><span></span></label></div>
+    </div>
+  </section>
+
+  <section id="atajos">
+    <h1><i class="icon lg i-keyboard"></i> Atajos de teclado</h1>
+    <div class="card" id="keys"></div>
+  </section>
+
   <section id="temas">
     <h1><i class="icon lg i-globe"></i> Temas de sitios</h1>
     <p class="muted">Andromeda puede cambiar el aspecto de algunos sitios solo en tu navegador.
@@ -151,8 +216,9 @@ show();
 async function save(partial) {
   Object.assign(current, partial);
   await andromeda.call('settings.set', partial);
-  const s = $('saved');
-  s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1200);
+  for (const s of [$('saved'), $('saved2')]) {
+    s.classList.add('show'); setTimeout(() => s.classList.remove('show'), 1200);
+  }
 }
 
 // --- Buscadores -------------------------------------------------------------------
@@ -203,6 +269,7 @@ function render() {
   SettingsModel.renderToggles($('protection'), SettingsModel.PROTECTION, current);
   document.querySelectorAll('section:not(#privacidad) input[data-key]').forEach((i) => { i.checked = !!current[i.dataset.key]; });
   $('ntstyle').value = current.newtab_style;
+  $('menubar').value = current.menubar || 'alt';
   renderEngines();
 }
 document.addEventListener('change', (e) => {
@@ -213,6 +280,36 @@ document.addEventListener('change', (e) => {
   save(patch);
 });
 $('ntstyle').onchange = () => save({ newtab_style: $('ntstyle').value });
+$('menubar').onchange = () => save({ menubar: $('menubar').value });
+
+// --- Atajos de teclado ------------------------------------------------------------------
+const KEYS = [
+  ['Pestañas y ventanas', [['Ctrl+T', 'Nueva pestaña'], ['Ctrl+N', 'Nueva ventana'], ['Ctrl+W', 'Cerrar pestaña'],
+    ['Ctrl+Shift+W', 'Cerrar ventana'], ['Ctrl+Tab · Ctrl+AvPág', 'Pestaña siguiente'], ['Ctrl+Shift+Tab · Ctrl+RePág', 'Pestaña anterior'],
+    ['Arrastrar una pestaña', 'Reordenarla, pasarla a otra ventana o soltarla afuera para abrir una ventana nueva'],
+    ['Ctrl+Q', 'Salir de Andromeda']]],
+  ['Navegación', [['Alt+← · Alt+→', 'Atrás · Adelante'], ['Alt+Inicio', 'Inicio'], ['F5 · Ctrl+R', 'Recargar'],
+    ['Ctrl+Shift+R', 'Recargar sin caché'], ['Ctrl+L', 'Ir a la barra de direcciones'],
+    ['Alt+Enter', 'Abrir lo escrito en una pestaña nueva'], ['Shift+Enter', 'Abrir lo escrito en una ventana nueva']]],
+  ['Página', [['Ctrl+F', 'Buscar en la página'], ['Ctrl+P', 'Imprimir'], ['Ctrl+S', 'Guardar como PDF'],
+    ['Ctrl+Shift+S', 'Captura de pantalla'], ['Ctrl+D', 'Agregar o quitar de favoritos'], ['Ctrl+U', 'Ver código fuente'],
+    ['Ctrl+I', 'Información de la página'], ['Ctrl+Shift+E', 'Barra de peso del sitio'],
+    ['Ctrl+ + · Ctrl+ - · Ctrl+0', 'Acercar · Alejar · Tamaño real'], ['F11', 'Pantalla completa']]],
+  ['Herramientas', [['Alt', 'Mostrar la barra de menú'], ['Alt+A, E, V, H, F, R, Y', 'Abrir un menú de la barra'],
+    ['Ctrl+H', 'Historial'], ['Ctrl+Shift+O', 'Favoritos'], ['Ctrl+O', 'Abrir archivo'],
+    ['F12 · Ctrl+Shift+I', 'Herramientas de desarrollador'], ['Ctrl+Shift+P', 'Configuración inicial']]],
+];
+for (const [group, list] of KEYS) {
+  const h = document.createElement('h2'); h.textContent = group; h.style.marginTop = '6px';
+  $('keys').appendChild(h);
+  for (const [k, d] of list) {
+    const r = document.createElement('div'); r.className = 'row';
+    const kk = document.createElement('kbd'); kk.textContent = k;
+    kk.style.cssText = 'min-width:220px;color:var(--accent);font:12px ui-monospace,monospace';
+    const t = document.createElement('div'); t.className = 't'; t.textContent = d;
+    r.append(kk, t); $('keys').appendChild(r);
+  }
+}
 $('clear').onclick = async () => { await andromeda.call('data.clear'); $('clear').textContent = 'Datos borrados'; };
 $('rerun').onclick = () => (location.href = 'andromeda://setup/');
 

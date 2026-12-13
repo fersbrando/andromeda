@@ -6,36 +6,59 @@
 <link rel="stylesheet" href="andromeda://ui/css/theme.css">
 <style>
   html, body { height: 100%; overflow: hidden; user-select: none; background: var(--bg); }
+  /* Barra de menú (Alt) */
+  #menubar { display: none; align-items: center; gap: 2px; height: 30px; padding: 0 6px;
+    background: #080a12; border-bottom: 1px solid #12152400; }
+  body.menubar #menubar { display: flex; }
+  #menubar button { height: 24px; padding: 0 10px; border: 0; background: none; border-radius: 6px;
+    color: var(--text); font: inherit; }
+  #menubar button:hover, #menubar button.open { background: var(--bg-3); }
+  #menubar u { text-decoration-color: var(--accent); text-underline-offset: 2px; }
+  #menubar .brand { margin-left: auto; color: var(--muted); font-size: 11px; padding-right: 6px; }
   /* Pestañas */
   #tabs { display: flex; align-items: flex-end; height: 38px; padding: 0 6px; gap: 2px;
     background: #080a12; }
   .tab { position: relative; display: flex; align-items: center; gap: 8px; height: 32px;
-    min-width: 60px; max-width: 220px; flex: 1 1 220px; padding: 0 8px 0 12px;
+    min-width: 60px; max-width: 220px; flex: 1 1 220px; padding: 0 8px 0 10px;
     border-radius: 9px 9px 0 0; color: var(--muted); cursor: default; }
-  .tab:hover { background: #11142200; background: #121526; }
+  .tab:hover { background: #121526; }
   .tab.active { background: var(--bg); color: var(--text); }
+  .tab.dragging { opacity: .35; }
+  .tab.drop-before::before, .tab.drop-after::after { content: ''; position: absolute; top: 6px;
+    bottom: 2px; width: 2px; border-radius: 2px; background: var(--accent); }
+  .tab.drop-before::before { left: -2px; }
+  .tab.drop-after::after { right: -2px; }
   .tab .title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
-  .tab.loading .dot { background: var(--accent); animation: pulse 0.9s infinite alternate; }
+  .tab .fav { width: 16px; height: 16px; flex: none; display: inline-flex; align-items: center;
+    justify-content: center; }
+  .tab .fav img { width: 16px; height: 16px; object-fit: contain; border-radius: 3px; }
+  .tab .fav .icon { color: var(--muted); }
+  .tab.loading .fav { border-radius: 50%; border: 2px solid var(--line);
+    border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  .tab.loading .fav > * { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .tab .x { width: 20px; height: 20px; border: 0; padding: 0; background: none; border-radius: 5px;
     line-height: 20px; text-align: center; color: var(--muted); }
   .tab .x:hover { background: var(--bg-3); color: var(--text); }
-  @keyframes pulse { to { opacity: .3; } }
   #newtab { flex: none; width: 30px; height: 30px; margin: 0 0 2px 4px; padding: 0;
     border: 0; background: none; font-size: 18px; color: var(--muted); }
   #newtab:hover { background: var(--bg-3); color: var(--text); }
+  #tabs.drop-end #newtab { box-shadow: inset 2px 0 0 var(--accent); }
   /* Barra de herramientas */
   #toolbar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 8px; }
   .ib { width: 32px; height: 32px; padding: 0; border: 0; background: none; border-radius: 7px;
     font-size: 16px; color: var(--text); }
   .ib:hover:not(:disabled) { background: var(--bg-3); }
+  .ib.on { color: var(--accent); }
   .ib, #newtab, .tab .x { display: inline-flex; align-items: center; justify-content: center; }
   .ib:disabled { color: #3a3f5c; cursor: default; }
-  #omni { flex: 1; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px;
+  .hidden { display: none !important; }
+  #omni { flex: 1; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 4px;
     background: var(--bg-2); border: 1px solid var(--line); border-radius: 16px; }
   #omni:focus-within { border-color: var(--accent); }
-  #omni .lock { color: var(--muted); }
-  #omni .lock.secure { color: var(--ok); }
+  #lock { width: 26px; height: 26px; border-radius: 13px; color: var(--muted); }
+  #lock.secure { color: var(--ok); }
+  #lock.danger { color: var(--danger); }
   #url { flex: 1; border: 0; background: none; padding: 0; height: 30px; color: var(--text);
     font: inherit; outline: none; }
   #toast { font-size: 11px; color: var(--ok); max-width: 420px; white-space: nowrap;
@@ -43,6 +66,19 @@
   #toast.show { opacity: 1; }
   #zoom { font-size: 11px; color: var(--muted); padding: 2px 6px; border-radius: 6px;
     background: var(--bg-3); cursor: pointer; display: none; }
+  /* Peso del sitio */
+  #weightbar { display: none; align-items: center; gap: 10px; height: 34px; padding: 0 10px;
+    border-top: 1px solid var(--line); background: var(--bg-2); font-size: 12px; }
+  body.weight #weightbar { display: flex; }
+  #weightbar .label { color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  #wtotal { font-weight: 600; min-width: 70px; font-variant-numeric: tabular-nums; }
+  #wstack { flex: 1; display: flex; height: 10px; border-radius: 5px; overflow: hidden;
+    background: var(--bg-3); min-width: 120px; }
+  #wstack span { height: 100%; transition: width .3s; }
+  #wlegend { display: flex; gap: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  #wlegend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  #wnote { color: var(--warm); white-space: nowrap; }
+  #weightbar .ib { width: 26px; height: 26px; }
   /* Buscar en página */
   #findbar { display: none; align-items: center; gap: 6px; height: 36px; padding: 0 10px;
     border-top: 1px solid var(--line); }
@@ -59,22 +95,48 @@
 </style>
 </head>
 <body>
+<div id="menubar">
+  <button data-menu="file" data-key="mb_file"><u>A</u>rchivo</button>
+  <button data-menu="edit" data-key="mb_edit"><u>E</u>ditar</button>
+  <button data-menu="view" data-key="mb_view"><u>V</u>er</button>
+  <button data-menu="history" data-key="mb_history"><u>H</u>istorial</button>
+  <button data-menu="bookmarks" data-key="mb_bookmarks"><u>F</u>avoritos</button>
+  <button data-menu="tools" data-key="mb_tools">He<u>r</u>ramientas</button>
+  <button data-menu="help" data-key="mb_help">A<u>y</u>uda</button>
+  <span class="brand">Andromeda</span>
+</div>
 <div id="tabs"><button id="newtab" title="Nueva pestaña (Ctrl+T)"><i class="icon i-plus"></i></button></div>
 <div id="toolbar">
   <button class="ib" id="back" title="Atrás (Alt+←)"><i class="icon i-arrow-left"></i></button>
   <button class="ib" id="fwd" title="Adelante (Alt+→)"><i class="icon i-arrow-right"></i></button>
   <button class="ib" id="reload" title="Recargar (F5)"><i class="icon i-rotate-cw"></i></button>
+  <button class="ib" id="home" data-key="tb_home" title="Inicio (Alt+Inicio)"><i class="icon i-house"></i></button>
   <div id="omni">
-    <i class="icon sm i-lock-open lock" id="lock"></i>
+    <button class="ib" id="lock" title="Información de la página (Ctrl+I)"><i class="icon sm i-lock-open"></i></button>
     <input id="url" type="text" spellcheck="false" placeholder="Buscar o escribir una dirección">
     <span id="zoom" title="Restablecer zoom"></span>
     <button class="ib star" id="star" title="Agregar a favoritos (Ctrl+D)"><i class="icon sm i-star"></i></button>
   </div>
   <span id="toast"></span>
-  <button class="ib" id="history" title="Historial (Ctrl+H)"><i class="icon i-history"></i></button>
-  <button class="ib" id="bookmarks" title="Favoritos (Ctrl+Shift+O)"><i class="icon i-bookmark"></i></button>
-  <button class="ib" id="shot" title="Captura de pantalla (Ctrl+Shift+S)"><i class="icon i-camera"></i></button>
-  <button class="ib" id="menu" title="Configuración"><i class="icon i-menu"></i></button>
+  <button class="ib" id="history" data-key="tb_history" title="Historial (Ctrl+H)"><i class="icon i-history"></i></button>
+  <button class="ib" id="bookmarks" data-key="tb_bookmarks" title="Favoritos (Ctrl+Shift+O)"><i class="icon i-bookmark"></i></button>
+  <button class="ib" id="passwords" data-key="tb_passwords" title="Contraseñas"><i class="icon i-key-round"></i></button>
+  <button class="ib" id="shot" data-key="tb_screenshot" title="Captura de pantalla (Ctrl+Shift+S)"><i class="icon i-camera"></i></button>
+  <button class="ib" id="weight" data-key="tb_weight" title="Peso del sitio (Ctrl+Shift+E)"><i class="icon i-gauge"></i></button>
+  <button class="ib" id="devtools" data-key="tb_devtools" title="Herramientas de desarrollador (F12)"><i class="icon i-code-xml"></i></button>
+  <button class="ib" id="newwin" data-key="tb_newwindow" title="Nueva ventana (Ctrl+N)"><i class="icon i-app-window"></i></button>
+  <button class="ib" id="menu" title="Menú de Andromeda"><i class="icon i-menu"></i></button>
+</div>
+<div id="weightbar">
+  <span class="label"><i class="icon sm i-gauge"></i>Peso</span>
+  <span id="wtotal">—</span>
+  <div id="wstack"></div>
+  <div id="wlegend"></div>
+  <span id="wnote"></span>
+  <button class="ib" id="wnomedia" title="Recargar sin imágenes ni videos"><i class="icon sm i-image-off"></i></button>
+  <button class="ib" id="wnocache" title="Recargar sin caché (Ctrl+Shift+R)"><i class="icon sm i-refresh-cw-off"></i></button>
+  <button class="ib" id="wdetails" title="Ver detalle por archivo"><i class="icon sm i-info"></i></button>
+  <button class="ib" id="wclose" title="Ocultar la barra (Ctrl+Shift+E)"><i class="icon sm i-x"></i></button>
 </div>
 <div id="findbar">
   <input id="findtext" type="search" placeholder="Buscar en la página">
@@ -98,10 +160,58 @@
 const $ = (id) => document.getElementById(id);
 const call = (cmd, args) => andromeda.call(cmd, args).catch((e) => console.warn(cmd, e));
 let state = { tabs: [], active: -1 };
+let settings = {};
 let editingUrl = false;
 let searchUrl = 'https://duckduckgo.com/?q=%s';
+let menubarShown = false;   // mostrada con Alt (modo "alt")
+let menuOpen = '';          // menú de la barra abierto ahora
 
-call('settings.get').then((s) => { if (s && s.search_url) searchUrl = s.search_url; });
+const WEIGHT_COLORS = { html: '#8c7dff', css: '#5b6cff', js: '#ffcf8f', img: '#4fd6a0',
+  font: '#c58cff', media: '#ff8fb3', xhr: '#6fd3ff', other: '#8b92b8' };
+
+function applySettings(s) {
+  if (!s) return;
+  settings = s;
+  if (s.search_url) searchUrl = s.search_url;
+  document.querySelectorAll('[data-key]').forEach((el) => {
+    el.classList.toggle('hidden', s[el.dataset.key] === false);
+  });
+  $('weight').classList.toggle('on', !!s.weightbar);
+  document.body.classList.toggle('weight', !!s.weightbar);
+  if (s.weightbar) call('weight.get');
+  updateMenubar();
+  renderTabs();
+}
+call('settings.get').then(applySettings);
+
+// --- Barra de menú --------------------------------------------------------------
+function updateMenubar() {
+  const mode = settings.menubar || 'alt';
+  const show = mode === 'always' || (mode === 'alt' && (menubarShown || menuOpen));
+  if (document.body.classList.contains('menubar') !== show) {
+    document.body.classList.toggle('menubar', show);
+    updateHeight();
+  }
+}
+function openMenu(name) {
+  const btn = document.querySelector(`#menubar [data-menu="${name}"]`);
+  if (!btn || btn.classList.contains('hidden')) return;
+  document.querySelectorAll('#menubar button').forEach((b) => b.classList.toggle('open', b === btn));
+  menuOpen = name;
+  updateMenubar();
+  // Se espera a que la barra aparezca para ubicar el menú debajo del botón.
+  requestAnimationFrame(() => setTimeout(() => {
+    const r = btn.getBoundingClientRect();
+    call('menu.show', { name, x: Math.round(r.left), y: Math.round(r.bottom) });
+  }, document.body.classList.contains('menubar') ? 0 : 60));
+}
+document.querySelectorAll('#menubar [data-menu]').forEach((b) => {
+  b.addEventListener('mousedown', (e) => { if (e.button === 0) { e.preventDefault(); openMenu(b.dataset.menu); } });
+  b.addEventListener('mouseenter', () => {
+    // Con un menú abierto, pasar a otro lo abre (como en las barras de menú clásicas).
+    if (menuOpen && menuOpen !== b.dataset.menu) openMenu(b.dataset.menu);
+  });
+});
 
 // --- Estado enviado por el proceso del navegador -----------------------------
 andromeda.onState = function (s) {
@@ -114,9 +224,12 @@ andromeda.onState = function (s) {
   $('reload').firstChild.className = 'icon ' + (t.loading ? 'i-x' : 'i-rotate-cw');
   $('reload').title = t.loading ? 'Detener (Esc)' : 'Recargar (F5)';
   if (!editingUrl) $('url').value = displayUrl(t.url);
-  const secure = t.url.startsWith('https://') || t.url.startsWith('andromeda://');
-  $('lock').className = 'icon sm lock ' + (secure ? 'i-lock secure' : 'i-lock-open');
-  $('lock').title = secure ? 'Conexión segura' : 'Conexión no cifrada';
+  const secure = /^(https|andromeda):/.test(t.url);
+  const internal = /^(andromeda|view-source|file):/.test(t.url);
+  $('lock').className = 'ib ' + (secure ? 'secure' : /^http:/.test(t.url) ? 'danger' : '');
+  $('lock').firstChild.className = 'icon sm ' + (internal ? 'i-info' : secure ? 'i-lock' : 'i-lock-open');
+  $('lock').title = (secure && !internal ? 'Conexión segura' : /^http:/.test(t.url) ? 'Conexión no cifrada' : 'Página')
+    + ' — información de la página (Ctrl+I)';
   $('zoom').style.display = t.zoom === 100 ? 'none' : 'inline';
   $('zoom').textContent = t.zoom + '%';
   const web = /^https?:/.test(t.url);
@@ -130,11 +243,18 @@ andromeda.onState = function (s) {
 andromeda.onCommand = function (name, data) {
   if (name === 'focus-url') { $('url').focus(); $('url').select(); }
   if (name === 'find') openFind();
-  if (name === 'toast') {
-    const el = $('toast');
-    el.textContent = data.text; el.title = data.text; el.classList.add('show');
-    clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 4000);
+  if (name === 'settings') applySettings(data);
+  if (name === 'menubar-toggle') { menubarShown = !menubarShown; updateMenubar(); }
+  if (name === 'menubar-open') { menubarShown = true; openMenu(data.name); }
+  if (name === 'menu-closed') {
+    menuOpen = '';
+    document.querySelectorAll('#menubar button').forEach((b) => b.classList.remove('open'));
+    menubarShown = false;
+    updateMenubar();
   }
+  if (name === 'weight') renderWeight(data);
+  if (name === 'copy') copyText(data.text);
+  if (name === 'toast') showToast(data.text);
   if (name === 'password-prompt') {
     $('pwtext').textContent = data.update
       ? `¿Actualizar la contraseña guardada de ${data.user || '(sin usuario)'} en ${data.origin}?`
@@ -149,9 +269,48 @@ andromeda.onCommand = function (name, data) {
   }
 };
 
+function showToast(text) {
+  const el = $('toast');
+  el.textContent = text; el.title = text; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+function copyText(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand('copy');
+  ta.remove();
+  showToast(ok ? 'Copiado: ' + text : 'No se pudo copiar');
+}
+
 function displayUrl(u) {
   if (u === 'andromeda://newtab/' || u === 'andromeda://newtab') return '';
   return u;
+}
+
+// --- Pestañas (con arrastrar y soltar, también entre ventanas) ----------------
+const TAB_MIME = 'application/x-andromeda-tab';
+let dragTab = 0;
+
+function favicon(t) {
+  const span = document.createElement('span');
+  span.className = 'fav';
+  if (t.favicon && settings.tab_favicons !== false) {
+    const img = document.createElement('img');
+    img.src = t.favicon; img.alt = '';
+    img.onerror = () => { span.innerHTML = '<i class="icon sm i-globe"></i>'; };
+    span.appendChild(img);
+  } else {
+    const internal = /^andromeda:/.test(t.url);
+    span.innerHTML = internal ? '<img src="andromeda://ui/img/logo.svg" alt="">'
+      : /^view-source:/.test(t.url) ? '<i class="icon sm i-file-code"></i>'
+      : /^file:/.test(t.url) ? '<i class="icon sm i-folder"></i>'
+      : '<i class="icon sm i-globe"></i>';
+  }
+  return span;
 }
 
 function renderTabs() {
@@ -159,18 +318,122 @@ function renderTabs() {
   strip.querySelectorAll('.tab').forEach((n) => n.remove());
   for (const t of state.tabs) {
     const el = document.createElement('div');
-    el.className = 'tab' + (t.id === state.active ? ' active' : '') + (t.loading ? ' loading' : '');
+    el.className = 'tab' + (t.id === state.active ? ' active' : '') + (t.loading ? ' loading' : '')
+      + (t.id === dragTab ? ' dragging' : '');
     el.title = t.title + '\n' + t.url;
-    el.innerHTML = '<span class="dot"></span><span class="title"></span><button class="x" title="Cerrar (Ctrl+W)"><i class="icon sm i-x"></i></button>';
+    el.draggable = true;
+    el.dataset.id = t.id;
+    el.appendChild(favicon(t));
+    el.insertAdjacentHTML('beforeend', '<span class="title"></span><button class="x" title="Cerrar (Ctrl+W)"><i class="icon sm i-x"></i></button>');
     el.querySelector('.title').textContent = t.title || t.url || 'Nueva pestaña';
     el.addEventListener('mousedown', (e) => {
       if (e.button === 1) { call('tab.close', { id: t.id }); e.preventDefault(); }
       else if (e.button === 0 && !e.target.closest('.x')) call('tab.select', { id: t.id });
     });
+    el.addEventListener('dblclick', (e) => { if (!e.target.closest('.x')) call('window.new'); });
     el.querySelector('.x').addEventListener('click', () => call('tab.close', { id: t.id }));
+    el.addEventListener('dragstart', (e) => {
+      dragTab = t.id;
+      e.dataTransfer.effectAllowed = 'move';
+      // Solo el dato propio: así otras aplicaciones no reciben el enlace al soltar afuera.
+      e.dataTransfer.setData(TAB_MIME, String(t.id));
+      setTimeout(() => el.classList.add('dragging'), 0);
+    });
+    el.addEventListener('dragend', (e) => {
+      const id = dragTab;
+      dragTab = 0;
+      el.classList.remove('dragging');
+      clearDropMarks();
+      // Nadie la recibió: se suelta en otra ventana o se abre una ventana nueva.
+      if (e.dataTransfer.dropEffect === 'none' && id) {
+        const inside = e.clientX >= 0 && e.clientY >= 0 && e.clientX <= innerWidth && e.clientY <= document.body.offsetHeight;
+        if (!inside) call('tab.dragout', { tab: id, x: Math.round(e.screenX), y: Math.round(e.screenY) });
+      }
+    });
     strip.insertBefore(el, $('newtab'));
   }
 }
+
+function clearDropMarks() {
+  document.querySelectorAll('.drop-before,.drop-after').forEach((n) => n.classList.remove('drop-before', 'drop-after'));
+  $('tabs').classList.remove('drop-end');
+}
+function dropIndex(e) {
+  const tabs = [...document.querySelectorAll('#tabs .tab')];
+  for (let i = 0; i < tabs.length; i++) {
+    const r = tabs[i].getBoundingClientRect();
+    if (e.clientX < r.left + r.width / 2) return { index: i, el: tabs[i], before: true };
+  }
+  return { index: tabs.length, el: tabs[tabs.length - 1], before: false };
+}
+function isTabDrag(e) { return [...e.dataTransfer.types].includes(TAB_MIME); }
+
+$('tabs').addEventListener('dragover', (e) => {
+  if (!isTabDrag(e)) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  clearDropMarks();
+  const d = dropIndex(e);
+  if (d.el) d.el.classList.add(d.before ? 'drop-before' : 'drop-after');
+  else $('tabs').classList.add('drop-end');
+});
+$('tabs').addEventListener('dragleave', (e) => { if (!e.relatedTarget || !$('tabs').contains(e.relatedTarget)) clearDropMarks(); });
+$('tabs').addEventListener('drop', (e) => {
+  if (!isTabDrag(e)) return;
+  e.preventDefault();
+  const id = parseInt(e.dataTransfer.getData(TAB_MIME), 10);
+  let { index } = dropIndex(e);
+  // Dentro de la misma ventana, el índice no cuenta la pestaña que se mueve.
+  const from = state.tabs.findIndex((t) => t.id === id);
+  if (from >= 0 && from < index) index--;
+  clearDropMarks();
+  if (id) call('tab.drop', { tab: id, index });
+});
+// Soltar un enlace o texto en la barra de pestañas abre una pestaña nueva.
+$('tabs').addEventListener('dragover', (e) => {
+  if (!isTabDrag(e) && [...e.dataTransfer.types].some((x) => x === 'text/uri-list' || x === 'text/plain')) e.preventDefault();
+});
+$('tabs').addEventListener('drop', (e) => {
+  if (isTabDrag(e)) return;
+  const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+  const url = u && toUrl(u.split('\n')[0]);
+  if (url) { e.preventDefault(); call('tab.new', { url }); }
+});
+$('tabs').addEventListener('dblclick', (e) => { if (e.target === $('tabs')) call('tab.new'); });
+
+// --- Peso del sitio -----------------------------------------------------------
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  return (n / 1048576).toFixed(n < 10485760 ? 2 : 1) + ' MB';
+}
+function renderWeight(d) {
+  const total = d.total || 0;
+  $('wtotal').textContent = fmtBytes(total);
+  $('wtotal').title = `${d.requests} solicitudes · ${(d.elapsed / 1000).toFixed(1)} s` + (d.finished ? '' : ' (cargando)');
+  const stack = $('wstack'); stack.innerHTML = '';
+  const legend = $('wlegend'); legend.innerHTML = '';
+  for (const c of d.cats || []) {
+    if (!c.bytes) continue;
+    const seg = document.createElement('span');
+    seg.style.width = (total ? c.bytes / total * 100 : 0) + '%';
+    seg.style.background = WEIGHT_COLORS[c.key] || '#888';
+    seg.title = `${c.label}: ${fmtBytes(c.bytes)} en ${c.count} archivo${c.count === 1 ? '' : 's'}`;
+    stack.appendChild(seg);
+    const lg = document.createElement('span');
+    lg.innerHTML = `<i style="background:${WEIGHT_COLORS[c.key]}"></i>`;
+    lg.append(`${c.label} ${fmtBytes(c.bytes)}`);
+    legend.appendChild(lg);
+  }
+  $('wnote').textContent = d.noMedia ? `Sin multimedia · ${d.blocked} bloqueados`
+    : (total ? `Sin multimedia: ${fmtBytes(d.withoutMedia)}` : '');
+  $('wnote').style.color = d.noMedia ? 'var(--warm)' : 'var(--muted)';
+}
+$('weight').onclick = () => call('command', { name: 'toggle-weight' });
+$('wclose').onclick = () => call('command', { name: 'toggle-weight' });
+$('wnomedia').onclick = () => call('weight.reload', { mode: 'nomedia' });
+$('wnocache').onclick = () => call('weight.reload', { mode: 'nocache' });
+$('wdetails').onclick = () => call('page.info', { section: 'peso' });
 
 // --- Barra de direcciones -----------------------------------------------------
 function toUrl(text) {
@@ -181,18 +444,22 @@ function toUrl(text) {
   if (!/\s/.test(s) && /^[^\/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s)) return 'https://' + s;
   return searchUrl.replace('%s', encodeURIComponent(s));
 }
-$('url').addEventListener('focus', () => {
-  call('settings.get').then((s) => { if (s && s.search_url) searchUrl = s.search_url; });
-  editingUrl = true; setTimeout(() => $('url').select(), 0); });
+$('url').addEventListener('focus', () => { editingUrl = true; setTimeout(() => $('url').select(), 0); });
 $('url').addEventListener('blur', () => { editingUrl = false; });
 $('url').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     const u = toUrl($('url').value);
-    if (u) { call('nav.go', { url: u }); editingUrl = false; $('url').blur(); }
+    if (!u) return;
+    // Alt+Enter abre en una pestaña nueva, Shift+Enter en una ventana nueva.
+    if (e.altKey) call('tab.new', { url: u });
+    else if (e.shiftKey) call('window.new', { url: u });
+    else call('nav.go', { url: u });
+    editingUrl = false; $('url').blur();
   } else if (e.key === 'Escape') {
     editingUrl = false; andromeda.onState(state); $('url').blur();
   }
 });
+
 
 $('newtab').onclick = () => call('tab.new');
 $('back').onclick = () => call('nav.back');
@@ -201,13 +468,26 @@ $('reload').onclick = () => {
   const t = state.tabs.find((x) => x.id === state.active);
   call(t && t.loading ? 'nav.stop' : 'nav.reload');
 };
+$('home').onclick = () => call('nav.go', { url: 'andromeda://newtab/' });
+$('lock').onclick = () => call('page.info');
 $('zoom').onclick = () => call('zoom.reset');
 $('shot').onclick = () => call('page.screenshot');
 $('star').onclick = () => call('bookmark.toggle');
 $('history').onclick = () => call('tab.new', { url: 'andromeda://history/' });
 $('bookmarks').onclick = () => call('tab.new', { url: 'andromeda://bookmarks/' });
+$('passwords').onclick = () => call('tab.new', { url: 'andromeda://passwords/' });
+$('devtools').onclick = () => call('command', { name: 'devtools' });
+$('newwin').onclick = () => call('window.new');
+$('menu').addEventListener('mousedown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const r = $('menu').getBoundingClientRect();
+  call('menu.show', { name: 'main', x: Math.round(r.right), y: Math.round(r.bottom) });
+});
 function updateHeight() {
   let h = 82;
+  if (document.body.classList.contains('menubar')) h += 30;
+  if (document.body.classList.contains('weight')) h += 34;
   if (document.body.classList.contains('finding')) h += 36;
   if (document.body.classList.contains('pwprompt')) h += 40;
   call('ui.height', { px: h });
@@ -215,7 +495,6 @@ function updateHeight() {
 function closePw(cmd) { call(cmd); document.body.classList.remove('pwprompt'); updateHeight(); }
 $('pwsave').onclick = () => closePw('password.save');
 $('pwno').onclick = () => closePw('password.dismiss');
-$('menu').onclick = () => call('tab.new', { url: 'andromeda://settings/' });
 
 // --- Buscar en la página ------------------------------------------------------
 function openFind() {

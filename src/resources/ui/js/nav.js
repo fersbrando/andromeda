@@ -10,8 +10,10 @@
     ['andromeda://settings/#privacidad', 'i-shield-check', 'Privacidad y registros'],
     ['andromeda://settings/#busqueda', 'i-search', 'Búsqueda'],
     ['andromeda://settings/#nuevapestana', 'i-sparkles', 'Nueva pestaña'],
+    ['andromeda://settings/#interfaz', 'i-sliders-horizontal', 'Interfaz'],
     ['andromeda://settings/#temas', 'i-globe', 'Temas de sitios'],
     ['andromeda://settings/#complementos', 'i-server', 'Complementos'],
+    ['andromeda://settings/#atajos', 'i-keyboard', 'Atajos de teclado'],
     ['andromeda://settings/#acerca', 'i-settings', 'Acerca de Andromeda']
   ];
   function render() {

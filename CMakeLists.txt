@@ -34,6 +34,9 @@ if(OS_LINUX)
     src/app/scheme.cc
     src/app/settings.cc
     src/app/store.cc
+    src/app/util.cc
+    src/app/pageinfo.cc
+    src/app/commands.cc
     "${CMAKE_CURRENT_BINARY_DIR}/generated/google_theme.h"
   )
   set(ANDROMEDA_OUT "${CMAKE_CURRENT_BINARY_DIR}/andromeda")

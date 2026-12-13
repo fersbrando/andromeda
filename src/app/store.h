@@ -9,6 +9,8 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -69,6 +71,12 @@ class Store {
   CefRefPtr<CefListValue> Screenshots();  // incluye PNG de la carpeta que no están en el índice
   bool RemoveScreenshot(const std::string& file);
 
+  // Favicons por host (PNG). En memoria y, si se guarda el historial, en <perfil>/favicons.
+  // Se pueden leer desde cualquier hilo (el esquema andromeda:// los sirve en el hilo IO).
+  void SetFavicon(const std::string& host, const std::string& png);
+  std::string Favicon(const std::string& host);
+  std::string FaviconUrl(const std::string& host);  // "" si no hay
+
  private:
   struct Visit {
     std::string url, title;
@@ -96,6 +104,9 @@ class Store {
     int width, height;
   };
   std::vector<Shot> shots_;
+  std::mutex favicon_lock_;
+  std::map<std::string, std::string> favicons_;
+  std::map<std::string, int> favicon_ver_;
   void SaveShots();
 
   Store() = default;

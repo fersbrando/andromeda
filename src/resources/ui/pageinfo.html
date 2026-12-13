@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Información de la página</title>
+<link rel="icon" href="andromeda://ui/img/logo.svg">
+<link rel="stylesheet" href="andromeda://ui/css/theme.css">
+<link rel="stylesheet" href="andromeda://ui/css/pages.css">
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 16px 22px 0; }
+  header .fav { width: 40px; height: 40px; border-radius: 10px; background: var(--bg-3);
+    border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; flex: none; }
+  header .fav img { width: 22px; height: 22px; object-fit: contain; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+  header .u { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+  header .grow { flex: 1; min-width: 0; }
+  #tabsbar { display: flex; gap: 2px; padding: 14px 18px 0; border-bottom: 1px solid var(--line); }
+  #tabsbar button { border: 0; background: none; border-radius: 8px 8px 0 0; padding: 8px 14px;
+    color: var(--muted); display: inline-flex; align-items: center; gap: 7px; }
+  #tabsbar button .icon { margin: 0; }
+  #tabsbar button:hover { color: var(--text); background: var(--bg-2); }
+  #tabsbar button.sel { color: var(--text); background: var(--bg-2); box-shadow: inset 0 -2px 0 var(--accent); }
+  #content { flex: 1; overflow: auto; padding: 18px 22px 28px; }
+  section { display: none; }
+  section.sel { display: block; }
+  dl { display: grid; grid-template-columns: 200px 1fr; gap: 7px 16px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; word-break: break-all; user-select: text; }
+  .card h2 { font-size: 14px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .card { margin-bottom: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; background: var(--bg-2); }
+  td { padding: 6px 8px; border-bottom: 1px solid #1a1e33; vertical-align: middle; user-select: text; }
+  td.url { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.pick { cursor: pointer; }
+  tr.pick:hover td { background: var(--bg-3); }
+  tr.pick.sel td { background: #241f4d; }
+  .media { display: grid; grid-template-columns: 1fr 280px; gap: 14px; height: 100%; }
+  .media .list { overflow-y: auto; overflow-x: hidden; max-height: 470px; }
+  .media .list table { table-layout: fixed; }
+  .media .list th:nth-child(1) { width: 64px; } .media .list th:nth-child(3) { width: 110px; }
+  .media .list th:nth-child(4) { width: 80px; }
+  .media .list td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #262b45; border-radius: 5px; border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  .preview { display: flex; flex-direction: column; gap: 10px; }
+  .preview .box { height: 220px; border-radius: 10px; border: 1px solid var(--line);
+    background: repeating-conic-gradient(#171a2d 0 25%, #12152400 0 50%) 0 0/16px 16px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .preview .box img, .preview .box video { max-width: 100%; max-height: 100%; }
+  .preview dl { grid-template-columns: 70px 1fr; font-size: 12px; }
+  .perm { display: grid; grid-template-columns: 1fr 200px; align-items: center; padding: 8px 0;
+    border-bottom: 1px solid #1a1e33; }
+  .perm:last-child { border-bottom: 0; }
+  select { background: var(--bg-3); color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 5px 8px; font: inherit; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
+    font-size: 12px; background: var(--bg-3); }
+  .badge.ok { color: var(--ok); }
+  .badge.bad { color: var(--danger); }
+  .badge.warn { color: var(--warm); }
+  .stack { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--bg-3);
+    margin: 6px 0 12px; }
+  .legend { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px 14px; font-size: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  .big { font-size: 26px; font-weight: 600; }
+  .stats { display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap; }
+  .stats small { display: block; color: var(--muted); font-size: 11px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .muted.small { font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="fav" id="fav"><i class="icon i-globe"></i></div>
+  <div class="grow"><h1 id="title">Información de la página</h1><div class="u" id="url"></div></div>
+  <span id="secure"></span>
+</header>
+<div id="tabsbar">
+  <button data-s="general"><i class="icon sm i-info"></i>General</button>
+  <button data-s="medios"><i class="icon sm i-images"></i>Medios</button>
+  <button data-s="permisos"><i class="icon sm i-sliders-horizontal"></i>Permisos</button>
+  <button data-s="seguridad"><i class="icon sm i-shield-check"></i>Seguridad</button>
+  <button data-s="cookies"><i class="icon sm i-cookie"></i>Cookies y datos</button>
+  <button data-s="peso"><i class="icon sm i-gauge"></i>Peso</button>
+</div>
+<div id="content">
+  <section id="s-general">
+    <div class="card"><h2><i class="icon sm i-file-text"></i>Documento</h2><dl id="doc"></dl></div>
+    <div class="card"><h2><i class="icon sm i-zap"></i>Carga</h2><dl id="timing"></dl></div>
+    <div class="card"><h2><i class="icon sm i-braces"></i>Metadatos</h2>
+      <table><thead><tr><th>Nombre</th><th>Contenido</th></tr></thead><tbody id="meta"></tbody></table></div>
+  </section>
+  <section id="s-medios">
+    <div class="media">
+      <div class="card list" style="padding:0">
+        <table><thead><tr><th>Tipo</th><th>Dirección</th><th>Texto alt.</th><th class="num">Tamaño</th></tr></thead>
+          <tbody id="media"></tbody></table>
+      </div>
+      <div class="preview">
+        <div class="box" id="mbox"><span class="muted small">Elegí un elemento</span></div>
+        <dl id="minfo"></dl>
+        <div class="actions">
+          <button id="msave" disabled><i class="icon sm i-download"></i>Guardar como…</button>
+          <button id="mopen" disabled><i class="icon sm i-external-link"></i>Abrir</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="s-permisos">
+    <div class="card"><h2><i class="icon sm i-sliders-horizontal"></i>Permisos de <span id="porigin"></span></h2>
+      <div id="perms"></div>
+      <p class="muted small">"Predeterminado" usa la configuración general de Andromeda. Algunos cambios
+        se aplican al recargar la página.</p>
+    </div>
+  </section>
+  <section id="s-seguridad">
+    <div class="card"><h2><i class="icon sm i-lock"></i>Conexión</h2><dl id="conn"></dl></div>
+    <div class="card" id="certcard"><h2><i class="icon sm i-shield-check"></i>Certificado</h2><dl id="cert"></dl></div>
+  </section>
+  <section id="s-cookies">
+    <div class="card"><h2><i class="icon sm i-hard-drive"></i>Almacenamiento del sitio</h2>
+      <dl id="storage"></dl>
+      <div class="actions">
+        <button id="clearstorage" class="danger"><i class="icon sm i-trash-2"></i>Borrar datos del sitio</button>
+      </div>
+    </div>
+    <div class="card" style="padding:0">
+      <table><thead><tr><th>Cookie</th><th>Valor</th><th>Dominio</th><th>Vence</th><th>Opciones</th><th></th></tr></thead>
+        <tbody id="cookies"></tbody></table>
+    </div>
+  </section>
+  <section id="s-peso">
+    <div class="card">
+      <div class="stats">
+        <div><small>Peso total</small><span class="big" id="wtotal">—</span></div>
+        <div><small>Sin imágenes ni videos</small><span class="big" id="wnomedia">—</span></div>
+        <div><small>Solicitudes</small><span class="big" id="wreq">—</span></div>
+        <div><small>Tiempo de carga</small><span class="big" id="wtime">—</span></div>
+      </div>
+      <div class="stack" id="wstack"></div>
+      <div class="legend" id="wlegend"></div>
+      <p class="muted small" id="wnote"></p>
+      <div class="actions">
+        <button data-reload="normal"><i class="icon sm i-rotate-cw"></i>Recargar</button>
+        <button data-reload="nocache"><i class="icon sm i-refresh-cw-off"></i>Recargar sin caché</button>
+        <button data-reload="nomedia"><i class="icon sm i-image-off"></i>Recargar sin multimedia</button>
+      </div>
+    </div>
+    <div class="card" style="padding:0">
+      <table><thead><tr><th>Archivo</th><th>Tipo</th><th class="num">Tamaño</th></tr></thead>
+        <tbody id="wfiles"></tbody></table>
+    </div>
+  </section>
+</div>
+<script src="andromeda://ui/js/bridge.js"></script>
+<script src="andromeda://ui/js/common.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const U = AndromedaUI;
+const [tabPart, sectionPart] = location.hash.slice(1).split('/');
+const TAB = parseInt(tabPart, 10) || 0;
+const call = (cmd, args) => andromeda.call(cmd, Object.assign({ tab: TAB }, args || {}));
+const COLORS = { html: '#8c7dff', css: '#5b6cff', js: '#ffcf8f', img: '#4fd6a0',
+  font: '#c58cff', media: '#ff8fb3', xhr: '#6fd3ff', other: '#8b92b8' };
+const loaded = {};
+let basic = null;
+
+function fmtBytes(n) {
+  if (!n && n !== 0) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+  return (n / 1048576).toFixed(n < 10485760 ? 2 : 1) + ' MB';
+}
+function ms(n) { return n ? (n < 1000 ? Math.round(n) + ' ms' : (n / 1000).toFixed(2) + ' s') : '—'; }
+function fill(dl, rows) {
+  dl.innerHTML = '';
+  for (const [k, v] of rows) {
+    if (v === undefined || v === null || v === '') continue;
+    const dt = document.createElement('dt'); dt.textContent = k;
+    const dd = document.createElement('dd');
+    if (v instanceof Node) dd.appendChild(v); else dd.textContent = v;
+    dl.append(dt, dd);
+  }
+}
+function badge(text, kind, icon) {
+  const b = document.createElement('span');
+  b.className = 'badge ' + kind;
+  b.innerHTML = `<i class="icon sm ${icon}"></i>`;
+  b.append(text);
+  return b;
+}
+function fail(el, e) { el.innerHTML = ''; const p = document.createElement('p'); p.className = 'muted'; p.textContent = e.message || String(e); el.appendChild(p); }
+
+// --- Secciones -----------------------------------------------------------------
+function select(name) {
+  if (!document.getElementById('s-' + name)) name = 'general';
+  document.querySelectorAll('#tabsbar button').forEach((b) => b.classList.toggle('sel', b.dataset.s === name));
+  document.querySelectorAll('section').forEach((s) => s.classList.toggle('sel', s.id === 's-' + name));
+  history.replaceState(null, '', '#' + TAB + '/' + name);
+  if (!loaded[name]) { loaded[name] = true; LOADERS[name](); }
+}
+document.querySelectorAll('#tabsbar button').forEach((b) => { b.onclick = () => select(b.dataset.s); });
+
+let dom = null;
+async function getDom() { if (!dom) dom = call('pageinfo.dom'); return dom; }
+
+const LOADERS = {
+  async general() {
+    try {
+      const d = await getDom();
+      fill($('doc'), [
+        ['Título', basic.title], ['Dirección', basic.url],
+        ['Dirección original', basic.originalUrl && basic.originalUrl !== basic.url ? basic.originalUrl : ''],
+        ['Estado HTTP', basic.status ? String(basic.status) : ''],
+        ['Tipo', d.type], ['Codificación', d.charset], ['Modo de renderizado', d.mode],
+        ['Idioma', d.lang], ['Última modificación', d.modified], ['Referente', d.referrer],
+        ['Zoom', basic.zoom + '%'],
+        ['Elementos', `${d.counts.elements} elementos · ${d.counts.links} enlaces · ${d.counts.images} imágenes · ${d.counts.scripts} scripts · ${d.counts.styles} hojas de estilo · ${d.counts.forms} formularios · ${d.counts.iframes} marcos`],
+      ]);
+      fill($('timing'), [
+        ['Primer byte', ms(d.timing.ttfb)], ['DOM listo', ms(d.timing.dcl)], ['Carga completa', ms(d.timing.load)],
+        ['Transferido (documento)', d.timing.transfer ? fmtBytes(d.timing.transfer) : ''],
+        ['Peso total de la página', fmtBytes(basic.weight.total)],
+        ['Terminó de cargar', basic.completed ? U.dateTime(basic.completed) : ''],
+      ]);
+      const tb = $('meta'); tb.innerHTML = '';
+      if (!d.meta.length) tb.innerHTML = '<tr><td colspan="2" class="muted">Sin metadatos.</td></tr>';
+      for (const m of d.meta) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td></td><td></td>';
+        tr.children[0].textContent = m.name; tr.children[1].textContent = m.content;
+        tb.appendChild(tr);
+      }
+    } catch (e) {
+      fill($('doc'), [['Título', basic.title], ['Dirección', basic.url], ['Estado HTTP', basic.status ? String(basic.status) : '']]);
+      $('timing').innerHTML = '<dd class="muted">No se pudo leer el documento: ' + (e.message || e) + '</dd>';
+    }
+  },
+
+  async medios() {
+    const tb = $('media');
+    try {
+      const d = await getDom();
+      tb.innerHTML = '';
+      if (!d.media.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">La página no tiene imágenes ni multimedia.</td></tr>'; return; }
+      for (const m of d.media) {
+        const tr = document.createElement('tr');
+        tr.className = 'pick';
+        tr.innerHTML = '<td></td><td class="url"></td><td class="url"></td><td class="num"></td>';
+        tr.children[0].textContent = m.type;
+        tr.children[1].textContent = m.url; tr.children[1].title = m.url;
+        tr.children[2].textContent = m.alt;
+        tr.children[3].textContent = m.w ? `${m.w}×${m.h}` : '';
+        tr.onclick = () => showMedia(tr, m);
+        tb.appendChild(tr);
+      }
+    } catch (e) { fail(tb, e); }
+  },
+
+  async permisos() {
+    $('porigin').textContent = U.host(basic.url);
+    const box = $('perms');
+    try {
+      const list = await call('pageinfo.permissions');
+      box.innerHTML = '';
+      for (const p of list) {
+        const row = document.createElement('div'); row.className = 'perm';
+        const label = document.createElement('span'); label.textContent = p.label;
+        const sel = document.createElement('select');
+        for (const [v, t] of [['default', 'Predeterminado'], ['allow', 'Permitir'], ['block', 'Bloquear'], ['ask', 'Preguntar']]) {
+          const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o);
+        }
+        sel.value = p.value;
+        sel.onchange = () => call('pageinfo.permission.set', { key: p.key, value: sel.value });
+        row.append(label, sel);
+        box.appendChild(row);
+      }
+    } catch (e) { fail(box, e); }
+  },
+
+  seguridad() {
+    const s = basic.ssl || {};
+    const https = /^https:/.test(basic.url);
+    const conn = [];
+    if (!https) {
+      conn.push(['Estado', /^http:/.test(basic.url)
+        ? badge('Conexión no cifrada: lo que envíes puede ser leído por terceros', 'bad', 'i-shield-alert')
+        : badge('Página local o interna de Andromeda', 'ok', 'i-info')]);
+    } else {
+      const errs = s.errors || [];
+      conn.push(['Estado', errs.length ? badge('Conexión con problemas de certificado', 'bad', 'i-shield-alert')
+        : (s.mixedRan || s.mixedShown) ? badge('Cifrada, pero con contenido no seguro', 'warn', 'i-triangle-alert')
+        : badge('Conexión segura', 'ok', 'i-lock')]);
+      conn.push(['Protocolo', s.version]);
+      if (errs.length) conn.push(['Problemas', errs.join(' · ')]);
+      if (s.mixedRan) conn.push(['Contenido mixto', 'La página ejecutó scripts sin cifrar']);
+      else if (s.mixedShown) conn.push(['Contenido mixto', 'La página muestra imágenes o recursos sin cifrar']);
+    }
+    fill($('conn'), conn);
+    if (!https || !s.subject) { $('certcard').style.display = 'none'; return; }
+    const who = (p) => [p.cn, p.o, p.country].filter(Boolean).join(' · ');
+    const now = Date.now();
+    const valid = s.validTo && now < s.validTo && now > s.validFrom;
+    const days = s.validTo ? Math.round((s.validTo - now) / 86400000) : 0;
+    fill($('cert'), [
+      ['Emitido para', who(s.subject)],
+      ['Emitido por', who(s.issuer)],
+      ['Válido desde', U.dateTime(s.validFrom)],
+      ['Válido hasta', U.dateTime(s.validTo)],
+      ['Vigencia', valid ? badge(`Vigente, vence en ${days} día${days === 1 ? '' : 's'}`, days < 15 ? 'warn' : 'ok', 'i-calendar')
+        : badge('Vencido o todavía no válido', 'bad', 'i-triangle-alert')],
+      ['Validación extendida', s.ev ? 'Sí' : 'No'],
+      ['Certificados en la cadena', String((s.chain || 0) + 1)],
+      ['Número de serie', s.serial],
+      ['Huella SHA-256', s.sha256],
+    ]);
+  },
+
+  async cookies() {
+    loadStorage();
+    const tb = $('cookies');
+    try {
+      const list = await call('pageinfo.cookies');
+      tb.innerHTML = '';
+      if (!list.length) { tb.innerHTML = '<tr><td colspan="6" class="muted">El sitio no tiene cookies.</td></tr>'; return; }
+      for (const c of list) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td></td><td class="url"></td><td></td><td></td><td></td><td></td>';
+        tr.children[0].textContent = c.name;
+        tr.children[1].textContent = c.value; tr.children[1].title = c.value;
+        tr.children[2].textContent = c.domain + (c.path && c.path !== '/' ? c.path : '');
+        tr.children[3].textContent = c.expires ? U.dateTime(c.expires) : 'Al cerrar';
+        tr.children[4].textContent = [c.secure && 'Segura', c.httponly && 'HttpOnly', c.samesite].filter(Boolean).join(' · ');
+        tr.children[5].appendChild(U.iconButton('i-trash-2', 'Borrar esta cookie', async () => {
+          await call('pageinfo.cookies.delete', { name: c.name }); tr.remove();
+        }, 'danger'));
+        tb.appendChild(tr);
+      }
+    } catch (e) { fail(tb, e); }
+  },
+
+  async peso() {
+    try {
+      const d = await call('pageinfo.weight');
+      $('wtotal').textContent = fmtBytes(d.total);
+      $('wnomedia').textContent = fmtBytes(d.withoutMedia);
+      $('wreq').textContent = d.requests;
+      $('wtime').textContent = ms(d.elapsed);
+      const stack = $('wstack'), legend = $('wlegend');
+      stack.innerHTML = ''; legend.innerHTML = '';
+      for (const c of d.cats) {
+        if (c.bytes) {
+          const seg = document.createElement('span');
+          seg.style.width = (c.bytes / d.total * 100) + '%';
+          seg.style.background = COLORS[c.key];
+          seg.title = c.label + ': ' + fmtBytes(c.bytes);
+          stack.appendChild(seg);
+        }
+        const l = document.createElement('span');
+        l.innerHTML = `<i style="background:${COLORS[c.key]}"></i>`;
+        l.append(`${c.label}: ${fmtBytes(c.bytes)} (${c.count})`);
+        legend.appendChild(l);
+      }
+      $('wnote').textContent = d.noMedia
+        ? `La última carga fue sin multimedia: se bloquearon ${d.blocked} imágenes y videos.`
+        : 'El peso cuenta lo que se descargó por la red; lo que vino de la caché pesa 0. Para medir el peso real, recargá sin caché.';
+      const tb = $('wfiles'); tb.innerHTML = '';
+      for (const r of d.resources || []) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td class="url"></td><td></td><td class="num"></td>';
+        tr.children[0].textContent = r.url; tr.children[0].title = r.url;
+        tr.children[1].textContent = r.cat;
+        tr.children[2].textContent = fmtBytes(r.bytes);
+        tb.appendChild(tr);
+      }
+    } catch (e) { fail($('wfiles'), e); }
+  },
+};
+
+async function loadStorage() {
+  try {
+    const s = await call('pageinfo.storage');
+    const d = await getDom().catch(() => ({ storage: {} }));
+    const by = {};
+    for (const u of s.usageBreakdown || []) if (u.usage) by[u.storageType] = u.usage;
+    const names = { indexeddb: 'IndexedDB', cache_storage: 'Caché de service workers', service_workers: 'Service workers',
+      file_systems: 'Sistema de archivos', local_storage: 'localStorage', websql: 'WebSQL', shared_storage: 'Almacenamiento compartido' };
+    fill($('storage'), [
+      ['Espacio usado', fmtBytes(s.usage || 0)],
+      ['Cuota disponible', fmtBytes(s.quota || 0)],
+      ['localStorage', d.storage && d.storage.local >= 0 ? d.storage.local + ' claves' : ''],
+      ['sessionStorage', d.storage && d.storage.session >= 0 ? d.storage.session + ' claves' : ''],
+      ...Object.entries(by).map(([k, v]) => [names[k] || k, fmtBytes(v)]),
+    ]);
+  } catch (e) { fail($('storage'), e); }
+}
+$('clearstorage').onclick = async () => {
+  if (!confirm('¿Borrar cookies, caché y datos guardados de ' + U.host(basic.url) + '? Se cerrarán las sesiones abiertas en ese sitio.')) return;
+  await call('pageinfo.storage.clear');
+  loaded.cookies = false; select('cookies');
+};
+
+let current = null;
+function showMedia(tr, m) {
+  document.querySelectorAll('#media tr.sel').forEach((x) => x.classList.remove('sel'));
+  tr.classList.add('sel');
+  current = m;
+  const box = $('mbox'); box.innerHTML = '';
+  let el;
+  if (m.type === 'Video') { el = document.createElement('video'); el.controls = true; }
+  else if (m.type === 'Audio') { el = document.createElement('audio'); el.controls = true; }
+  else el = document.createElement('img');
+  el.src = m.url;
+  el.onload = () => { if (!m.w && el.naturalWidth) $('minfo').lastChild.textContent = `${el.naturalWidth}×${el.naturalHeight}`; };
+  box.appendChild(el);
+  fill($('minfo'), [['Tipo', m.type], ['Texto', m.alt], ['Archivo', decodeURIComponent((m.url.split('?')[0].split('/').pop()) || m.url)], ['Tamaño', m.w ? `${m.w}×${m.h}` : '…']]);
+  $('msave').disabled = $('mopen').disabled = /^data:/.test(m.url) && m.url.length > 2000;
+}
+$('msave').onclick = () => current && call('pageinfo.download', { url: current.url });
+$('mopen').onclick = () => current && call('pageinfo.open', { url: current.url });
+document.querySelectorAll('[data-reload]').forEach((b) => {
+  b.onclick = async () => {
+    await call('pageinfo.reload', { mode: b.dataset.reload });
+    // Se espera a que termine de cargar antes de volver a medir.
+    $('wnote').textContent = 'Recargando…';
+    dom = null;
+    setTimeout(() => { loaded.peso = false; select('peso'); }, 2500);
+  };
+});
+
+(async function init() {
+  try {
+    basic = await call('pageinfo.basic');
+  } catch (e) {
+    document.body.innerHTML = '<main><div class="empty">' + (e.message || 'La pestaña ya no está abierta.') + '</div></main>';
+    return;
+  }
+  document.title = 'Información de ' + (basic.title || basic.url);
+  $('title').textContent = basic.title || U.host(basic.url);
+  $('url').textContent = basic.url;
+  if (basic.favicon) {
+    const img = document.createElement('img'); img.src = basic.favicon; img.alt = '';
+    $('fav').innerHTML = ''; $('fav').appendChild(img);
+  }
+  const s = basic.ssl || {};
+  const https = /^https:/.test(basic.url);
+  $('secure').appendChild(https ? ((s.errors || []).length ? badge('Certificado con problemas', 'bad', 'i-shield-alert') : badge('Segura', 'ok', 'i-lock'))
+    : /^http:/.test(basic.url) ? badge('No cifrada', 'bad', 'i-lock-open') : badge('Local', 'ok', 'i-info'));
+  select(sectionPart || 'general');
+})();
+</script>
+</body>
+</html>

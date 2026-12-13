@@ -800,4 +800,51 @@ bool Store::RemoveScreenshot(const std::string& file) {
   return !ec;
 }
 
+// --- Favicons ----------------------------------------------------------------
+
+namespace {
+bool SafeHost(const std::string& h) {
+  if (h.empty() || h.size() > 253) return false;
+  for (char c : h)
+    if (!(isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == '_')) return false;
+  return h.find("..") == std::string::npos;
+}
+std::string FaviconPath(const std::string& host) {
+  return Settings::ProfileDir() + "/favicons/" + host + ".png";
+}
+}  // namespace
+
+void Store::SetFavicon(const std::string& host, const std::string& png) {
+  if (!SafeHost(host) || png.empty()) return;
+  {
+    std::lock_guard<std::mutex> g(favicon_lock_);
+    favicons_[host] = png;
+    ++favicon_ver_[host];
+  }
+  if (Settings::Get().GetBool("save_history")) {
+    std::error_code ec;
+    std::filesystem::create_directories(Settings::ProfileDir() + "/favicons", ec);
+    WriteFile(FaviconPath(host), png);
+  }
+}
+
+std::string Store::Favicon(const std::string& host) {
+  if (!SafeHost(host)) return "";
+  std::lock_guard<std::mutex> g(favicon_lock_);
+  auto it = favicons_.find(host);
+  if (it != favicons_.end()) return it->second;
+  std::string png = ReadFile(FaviconPath(host));
+  if (!png.empty()) {
+    favicons_[host] = png;
+    favicon_ver_[host] = 1;
+  }
+  return png;
+}
+
+std::string Store::FaviconUrl(const std::string& host) {
+  if (Favicon(host).empty()) return "";
+  std::lock_guard<std::mutex> g(favicon_lock_);
+  return "andromeda://favicon/" + host + "?v=" + std::to_string(favicon_ver_[host]);
+}
+
 }  // namespace andromeda

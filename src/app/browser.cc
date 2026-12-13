@@ -28,29 +28,19 @@ extern char** environ;
 #include "include/wrapper/cef_closure_task.h"
 #include "include/wrapper/cef_helpers.h"
 
+#include "app/commands.h"
+#include "app/pageinfo.h"
 #include "app/scheme.h"
 #include "app/settings.h"
 #include "app/store.h"
+#include "app/util.h"
 
 namespace andromeda {
 
 namespace {
 
-constexpr char kNewTabUrl[] = "andromeda://newtab/";
 const int kZoomSteps[] = {25, 33, 50, 67, 75, 80, 90, 100, 110, 125,
                           150, 175, 200, 250, 300, 400, 500};
-
-std::string Json(CefRefPtr<CefDictionaryValue> d) {
-  CefRefPtr<CefValue> v = CefValue::Create();
-  v->SetDictionary(d);
-  return CefWriteJSON(v, JSON_WRITER_DEFAULT).ToString();
-}
-
-std::string JsonString(const std::string& s) {
-  CefRefPtr<CefValue> v = CefValue::Create();
-  v->SetString(s);
-  return CefWriteJSON(v, JSON_WRITER_DEFAULT).ToString();
-}
 
 CefRefPtr<CefImage> LoadIcon() {
   CefString exe_dir;
@@ -91,80 +81,13 @@ bool IsLocalHost(const std::string& host) {
   return false;
 }
 
-std::string ReadUiFile(const std::string& rel) {
-  CefString exe_dir;
-  CefGetPath(PK_DIR_EXE, exe_dir);
-  std::ifstream in(exe_dir.ToString() + "/ui/" + rel, std::ios::binary);
-  return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
-
-std::string UserDir(const char* kind, const char* fallback) {
-  std::string dir;
-  if (FILE* p = popen((std::string("xdg-user-dir ") + kind + " 2>/dev/null").c_str(), "r")) {
-    char buf[1024] = {0};
-    if (fgets(buf, sizeof(buf), p)) dir = buf;
-    pclose(p);
-  }
-  while (!dir.empty() && (dir.back() == '\n' || dir.back() == '\r')) dir.pop_back();
-  const char* home_env = std::getenv("HOME");
-  const std::string home = home_env ? home_env : "/tmp";
-  if (dir.empty() || dir == home || dir == home + "/") dir = home + "/" + fallback;
-  return dir;
-}
-
-std::string Today() {
-  char buf[16];
-  std::time_t now = std::time(nullptr);
-  std::strftime(buf, sizeof(buf), "%Y%m%d", std::localtime(&now));
-  return buf;
-}
-
-// Diálogo de archivo del sistema → función con la ruta elegida ("" si se canceló).
-// Con ext (".pdf", ".csv"...) la ruta termina siempre en esa extensión, una sola vez.
-class FileDialog : public CefRunFileDialogCallback {
- public:
-  explicit FileDialog(std::function<void(std::string)> fn, std::string ext = "")
-      : fn_(std::move(fn)), ext_(std::move(ext)) {}
-  void OnFileDialogDismissed(const std::vector<CefString>& paths) override {
-    std::string p = paths.empty() ? "" : paths[0].ToString();
-    if (!p.empty() && !ext_.empty()) {
-      auto ends = [&](const std::string& s) {
-        return p.size() >= s.size() && p.compare(p.size() - s.size(), s.size(), s) == 0;
-      };
-      while (ends(ext_ + ext_)) p.resize(p.size() - ext_.size());
-      if (!ends(ext_)) p += ext_;
-    }
-    fn_(p);
-  }
- private:
-  std::function<void(std::string)> fn_;
-  std::string ext_;
-  IMPLEMENT_REFCOUNTING(FileDialog);
-};
-
-class PdfDone : public CefPdfPrintCallback {
- public:
-  explicit PdfDone(std::function<void(std::string, bool)> fn) : fn_(std::move(fn)) {}
-  void OnPdfPrintFinished(const CefString& path, bool ok) override { fn_(path.ToString(), ok); }
- private:
-  std::function<void(std::string, bool)> fn_;
-  IMPLEMENT_REFCOUNTING(PdfDone);
-};
-
-bool WritePrivateFile(const std::string& path, const std::string& data) {
-  std::ofstream out(path, std::ios::binary | std::ios::trunc);
-  if (!out) return false;
-  out << data;
-  out.close();
-  chmod(path.c_str(), 0600);  // contiene contraseñas en claro
-  return static_cast<bool>(out);
-}
-
 // Recibe el resultado de Page.captureScreenshot y guarda el PNG.
 class ScreenshotObserver : public CefDevToolsMessageObserver {
  public:
-  ScreenshotObserver(int message_id, std::string url, std::string title, std::string mode)
-      : message_id_(message_id), url_(std::move(url)), title_(std::move(title)), mode_(std::move(mode)) {}
+  ScreenshotObserver(int message_id, int browser_id, std::string url, std::string title,
+                     std::string mode)
+      : message_id_(message_id), browser_id_(browser_id), url_(std::move(url)),
+        title_(std::move(title)), mode_(std::move(mode)) {}
   void set_registration(CefRefPtr<CefRegistration> r) { registration_ = r; }
 
   void OnDevToolsMethodResult(CefRefPtr<CefBrowser>, int message_id, bool success,
@@ -207,7 +130,7 @@ class ScreenshotObserver : public CefDevToolsMessageObserver {
         }
       }
     }
-    if (MainWindow* w = Browser::Get().main()) {
+    if (MainWindow* w = Browser::Get().WindowForBrowserId(browser_id_)) {
       CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
       d->SetString("text", message);
       w->SendCommand("toast", Json(d));
@@ -216,7 +139,7 @@ class ScreenshotObserver : public CefDevToolsMessageObserver {
   }
 
  private:
-  int message_id_;
+  int message_id_, browser_id_;
   std::string url_, title_, mode_;
   CefRefPtr<CefRegistration> registration_;
   IMPLEMENT_REFCOUNTING(ScreenshotObserver);
@@ -243,7 +166,7 @@ void Browser::Start() {
 }
 
 void Browser::OnSplashDone() {
-  if (main_) return;
+  if (!windows_.empty() || all_closed_) return;
   const bool first_run = !Settings::Get().GetBool("setup_done");
   // URLs pasadas por línea de comandos: andromeda https://ejemplo.com ...
   std::vector<std::string> urls;
@@ -261,19 +184,103 @@ void Browser::OnSplashDone() {
     first = urls.front();
     urls.erase(urls.begin());
   }
-  main_ = new MainWindow(first);
-  main_->Show();
-  for (const auto& u : urls) main_->NewTab(u, false);
+  MainWindow* w = NewWindow(first);
+  for (const auto& u : urls) w->NewTab(u, false);
   if (splash_) {
     splash_->Close();
     splash_ = nullptr;
   }
 }
 
-void Browser::OnMainWindowClosed() {
-  main_closed_ = true;
-  main_ = nullptr;
+MainWindow* Browser::NewWindow(const std::string& url) {
+  CefRefPtr<MainWindow> w = new MainWindow(url);
+  windows_.push_back(w);
+  last_active_ = w.get();
+  w->Show();
+  return w.get();
+}
+
+void Browser::NewWindowWithTab(int tab_id, int x, int y) {
+  MainWindow* owner = nullptr;
+  if (!FindTab(tab_id, &owner) || !owner) return;
+  // Tamaño de la ventana de origen, con la esquina cerca del puntero.
+  CefRect src = owner->ScreenBounds();
+  CefRect r(x - 120, y - 20, src.width > 0 ? src.width : 1280, src.height > 0 ? src.height : 820);
+  CefRefPtr<MainWindow> w = new MainWindow("", tab_id, r);
+  windows_.push_back(w);
+  last_active_ = w.get();
+  w->Show();
+}
+
+void Browser::OnWindowActivated(MainWindow* w) { last_active_ = w; }
+
+void Browser::OnWindowClosed(MainWindow* w) {
+  if (last_active_ == w) last_active_ = nullptr;
+  windows_.erase(std::remove_if(windows_.begin(), windows_.end(),
+                                [w](const CefRefPtr<MainWindow>& x) { return x.get() == w; }),
+                 windows_.end());
+  if (!windows_.empty()) {
+    if (!last_active_) last_active_ = windows_.back().get();
+    return;
+  }
+  // Última ventana: se cierran también las auxiliares y se sale.
+  all_closed_ = true;
+  std::vector<CefRefPtr<AuxWindow>> aux = aux_;
+  for (auto& a : aux) a->CloseAux();
   MaybeQuit();
+}
+
+void Browser::Quit() {
+  std::vector<CefRefPtr<MainWindow>> ws = windows_;
+  for (auto& w : ws)
+    if (w->window()) w->window()->Close();
+}
+
+MainWindow* Browser::main() {
+  if (last_active_) return last_active_;
+  return windows_.empty() ? nullptr : windows_.back().get();
+}
+
+std::vector<MainWindow*> Browser::Windows() {
+  std::vector<MainWindow*> out;
+  for (auto& w : windows_) out.push_back(w.get());
+  return out;
+}
+
+MainWindow* Browser::WindowFor(CefRefPtr<CefBrowser> b) {
+  if (!b) return nullptr;
+  for (auto& w : windows_)
+    if (w->OwnsBrowser(b)) return w.get();
+  return nullptr;
+}
+
+MainWindow* Browser::WindowForBrowserId(int id) {
+  for (auto& w : windows_)
+    if (w->FindByBrowserId(id)) return w.get();
+  return nullptr;
+}
+
+Tab* Browser::FindTab(int tab_id, MainWindow** owner) {
+  for (auto& w : windows_)
+    if (Tab* t = w->FindTab(tab_id)) {
+      if (owner) *owner = w.get();
+      return t;
+    }
+  return nullptr;
+}
+
+void Browser::Broadcast(const std::string& name, const std::string& json) {
+  for (auto& w : windows_) w->SendCommand(name, json);
+}
+
+void Browser::RemoveAux(AuxWindow* p) {
+  CefRefPtr<AuxWindow> keep;  // se libera al salir, no dentro del vector
+  for (auto it = aux_.begin(); it != aux_.end(); ++it)
+    if (it->get() == p) {
+      keep = *it;
+      aux_.erase(it);
+      break;
+    }
 }
 
 void Browser::OnBrowserDestroyed() {
@@ -282,7 +289,7 @@ void Browser::OnBrowserDestroyed() {
 }
 
 void Browser::MaybeQuit() {
-  if (main_closed_ && live_browsers_ <= 0) CefQuitMessageLoop();
+  if (all_closed_ && live_browsers_ <= 0) CefQuitMessageLoop();
 }
 
 bool Browser::IsSplash(CefRefPtr<CefBrowser> b) {
@@ -375,6 +382,15 @@ bool SplashWindow::GetLinuxWindowProperties(CefRefPtr<CefWindow>, CefLinuxWindow
 // Ventana principal
 // ===========================================================================
 
+namespace {
+int g_next_window_id = 1;
+int g_next_tab_id = 1;
+}  // namespace
+
+MainWindow::MainWindow(std::string first_url, int adopt_tab, CefRect bounds)
+    : id_(g_next_window_id++), first_url_(std::move(first_url)), adopt_tab_(adopt_tab),
+      bounds_(bounds) {}
+
 void MainWindow::Show() {
   CefWindow::CreateTopLevelWindow(this);
 }
@@ -387,6 +403,8 @@ void MainWindow::OnWindowCreated(CefRefPtr<CefWindow> window) {
 
   CefBrowserSettings bs;
   bs.background_color = CefColorSetARGB(255, 13, 15, 26);
+  // La interfaz copia al portapapeles (menú contextual "Copiar dirección").
+  bs.javascript_access_clipboard = STATE_ENABLED;
   shell_ = CefBrowserView::CreateBrowserView(Browser::Get().client(), "andromeda://shell/", bs,
                                              nullptr, nullptr, this);
   content_ = CefPanel::CreatePanel(nullptr);
@@ -403,8 +421,19 @@ void MainWindow::OnWindowCreated(CefRefPtr<CefWindow> window) {
     window->SetWindowIcon(icon);
     window->SetWindowAppIcon(icon);
   }
-  NewTab(first_url_);
-  window->CenterWindow(CefSize(1280, 820));
+  // Pestaña traída de otra ventana, o una nueva.
+  Tab moved;
+  MainWindow* owner = nullptr;
+  if (adopt_tab_ > 0 && Browser::Get().FindTab(adopt_tab_, &owner) && owner &&
+      owner->DetachTab(adopt_tab_, moved)) {
+    AttachTab(moved);
+  } else {
+    NewTab(first_url_.empty() ? kNewTabUrl : first_url_);
+  }
+  ApplyMenuTheme(window);
+  window->ThemeChanged();
+  if (bounds_.width > 0) window->SetBounds(bounds_);
+  else window->CenterWindow(CefSize(1280, 820));
   window->Show();
 }
 
@@ -415,7 +444,15 @@ void MainWindow::OnWindowDestroyed(CefRefPtr<CefWindow>) {
   content_ = nullptr;
   window_ = nullptr;
   dying.clear();
-  Browser::Get().OnMainWindowClosed();
+  Browser::Get().OnWindowClosed(this);
+}
+
+void MainWindow::OnThemeColorsChanged(CefRefPtr<CefWindow> window, bool) {
+  ApplyMenuTheme(window);
+}
+
+void MainWindow::OnWindowActivationChanged(CefRefPtr<CefWindow>, bool active) {
+  if (active) Browser::Get().OnWindowActivated(this);
 }
 
 bool MainWindow::CanClose(CefRefPtr<CefWindow>) {
@@ -454,25 +491,102 @@ void MainWindow::OnBrowserCreated(CefRefPtr<CefBrowserView> view, CefRefPtr<CefB
   }
 }
 
-int MainWindow::NewTab(const std::string& url, bool activate) {
+CefRefPtr<CefBrowserViewDelegate> MainWindow::GetDelegateForPopupBrowserView(
+    CefRefPtr<CefBrowserView>, const CefBrowserSettings&, CefRefPtr<CefClient>, bool is_devtools) {
+  if (is_devtools) return CreateDevToolsDelegate();
+  return this;
+}
+
+bool MainWindow::OnPopupBrowserViewCreated(CefRefPtr<CefBrowserView>,
+                                           CefRefPtr<CefBrowserView> popup, bool is_devtools) {
+  if (!is_devtools) return false;
+  return HostDevTools(popup);
+}
+
+int MainWindow::NewTab(const std::string& url, bool activate, int after_tab) {
   Tab t;
-  t.id = next_id_++;
+  t.id = g_next_tab_id++;
   t.url = url.empty() ? kNewTabUrl : url;
   t.title = "Nueva pestaña";
+  t.favicon = Store::Get().FaviconUrl(HostOf(t.url));
   CefBrowserSettings bs;
   // Las páginas que no definen fondo se ven sobre blanco, como en la web.
   bs.background_color = CefColorSetARGB(255, 255, 255, 255);
   // Opciones que necesita el proceso renderizador (temas de sitios).
   CefRefPtr<CefDictionaryValue> extra = CefDictionaryValue::Create();
   extra->SetBool("theme_google", Settings::Get().GetBool("theme_google"));
+  // Las páginas internas que se abren desde el navegador están permitidas.
   t.view = CefBrowserView::CreateBrowserView(Browser::Get().client(), t.url, bs, extra,
                                              nullptr, this);
   t.view->SetVisible(false);
   content_->AddChildView(t.view);
-  tabs_.push_back(t);
-  if (activate || active_ < 0) SelectTab(t.id);
+  // Posición: a la derecha de after_tab (enlaces, código fuente) o al final.
+  auto pos = tabs_.end();
+  for (auto it = tabs_.begin(); it != tabs_.end(); ++it)
+    if (it->id == after_tab) pos = it + 1;
+  const int id = t.id;
+  tabs_.insert(pos, t);
+  if (activate || active_ < 0) SelectTab(id);
   PushState();
-  return t.id;
+  return id;
+}
+
+int MainWindow::TabCount() {
+  int n = 0;
+  for (auto& t : tabs_) n += t.closing ? 0 : 1;
+  return n;
+}
+
+void MainWindow::MoveTab(int id, int index) {
+  auto it = std::find_if(tabs_.begin(), tabs_.end(), [id](const Tab& t) { return t.id == id; });
+  if (it == tabs_.end()) return;
+  Tab t = *it;
+  tabs_.erase(it);
+  index = std::clamp(index, 0, static_cast<int>(tabs_.size()));
+  tabs_.insert(tabs_.begin() + index, t);
+  PushState();
+}
+
+bool MainWindow::DetachTab(int id, Tab& out) {
+  Tab* t = FindTab(id);
+  if (!t || t->closing || !t->browser) return false;
+  if (id == active_) {
+    // Activar la vecina antes de sacarla.
+    int idx = 0;
+    for (size_t i = 0; i < tabs_.size(); ++i)
+      if (tabs_[i].id == id) idx = static_cast<int>(i);
+    int next = -1;
+    for (int i = idx + 1; i < static_cast<int>(tabs_.size()) && next < 0; ++i)
+      if (!tabs_[i].closing) next = tabs_[i].id;
+    for (int i = idx - 1; i >= 0 && next < 0; --i)
+      if (!tabs_[i].closing) next = tabs_[i].id;
+    if (next >= 0) SelectTab(next);
+    else active_ = -1;
+  }
+  t = FindTab(id);
+  out = *t;
+  content_->RemoveChildView(out.view);
+  tabs_.erase(std::remove_if(tabs_.begin(), tabs_.end(), [id](const Tab& x) { return x.id == id; }),
+              tabs_.end());
+  PushState();
+  // La ventana se queda sin pestañas: se cierra.
+  if (TabCount() == 0 && window_) {
+    CefRefPtr<CefWindow> win = window_;
+    CefPostTask(TID_UI, base::BindOnce([](CefRefPtr<CefWindow> w) { w->Close(); }, win));
+  }
+  return true;
+}
+
+void MainWindow::AttachTab(Tab tab, int index) {
+  tab.closing = false;
+  tab.view->SetVisible(false);
+  content_->AddChildView(tab.view);
+  index = index < 0 ? static_cast<int>(tabs_.size())
+                    : std::clamp(index, 0, static_cast<int>(tabs_.size()));
+  const int id = tab.id;
+  tabs_.insert(tabs_.begin() + index, tab);
+  SelectTab(id);
+  PushState();
 }
 
 void MainWindow::SelectTab(int id) {
@@ -485,6 +599,7 @@ void MainWindow::SelectTab(int id) {
   if (t->browser) t->browser->GetHost()->SetFocus(true);
   SetTitle(t->title);
   PushState();
+  if (t->browser) Browser::Get().client()->PushWeight(t->browser->GetIdentifier());
 }
 
 void MainWindow::SelectRelative(int delta) {
@@ -499,9 +614,7 @@ void MainWindow::SelectRelative(int delta) {
 void MainWindow::CloseTab(int id) {
   Tab* t = FindTab(id);
   if (!t || t->closing) return;
-  int open = 0;
-  for (auto& x : tabs_) open += x.closing ? 0 : 1;
-  if (open <= 1) {  // última pestaña: se cierra la ventana
+  if (TabCount() <= 1) {  // última pestaña: se cierra la ventana
     window_->Close();
     return;
   }
@@ -518,6 +631,7 @@ void MainWindow::CloseTab(int id) {
       if (!tabs_[i].closing) next = tabs_[i].id;
     if (next >= 0) SelectTab(next);
   }
+  t = FindTab(id);
   if (t->browser) {
     t->browser->GetHost()->CloseBrowser(false);  // ejecuta onbeforeunload → DoClose
   } else {
@@ -564,6 +678,12 @@ Tab* MainWindow::Active() { return FindTab(active_); }
 Tab* MainWindow::FindTab(int id) {
   for (auto& t : tabs_)
     if (t.id == id) return &t;
+  return nullptr;
+}
+
+Tab* MainWindow::FindByBrowserId(int bid) {
+  for (auto& t : tabs_)
+    if (t.browser && t.browser->GetIdentifier() == bid) return &t;
   return nullptr;
 }
 
@@ -629,6 +749,7 @@ void MainWindow::PushState() {
     d->SetInt("id", t.id);
     d->SetString("url", t.url);
     d->SetString("title", t.title);
+    d->SetString("favicon", t.favicon);
     d->SetBool("loading", t.loading);
     d->SetBool("canBack", t.can_back);
     d->SetBool("canForward", t.can_forward);
@@ -639,6 +760,8 @@ void MainWindow::PushState() {
   CefRefPtr<CefDictionaryValue> state = CefDictionaryValue::Create();
   state->SetList("tabs", list);
   state->SetInt("active", active_);
+  state->SetInt("window", id_);
+  state->SetInt("windows", static_cast<int>(Browser::Get().Windows().size()));
   shell_->GetBrowser()->GetMainFrame()->ExecuteJavaScript(
       "andromeda.onState(" + Json(state) + ")", "andromeda://shell/", 0);
 }
@@ -655,13 +778,34 @@ void MainWindow::SendCommand(const std::string& name, const std::string& json_da
 }
 
 void MainWindow::SetShellHeight(int px) {
-  shell_height_ = std::clamp(px, kShellHeight, 400);
+  shell_height_ = std::clamp(px, 60, 400);
   if (shell_) shell_->InvalidateLayout();
   if (window_) window_->Layout();
 }
 
 void MainWindow::SetTitle(const std::string& title) {
   if (window_) window_->SetTitle(title.empty() ? "Andromeda" : title + " — Andromeda");
+}
+
+void MainWindow::ShowAppMenu(const std::string& name, int x, int y) {
+  if (!shell_) return;
+  CefPoint pt(x, y);
+  shell_->ConvertPointToScreen(pt);
+  andromeda::ShowAppMenu(this, name, pt);
+}
+
+void MainWindow::UpdateFavicon(const std::string& host, const std::string& url) {
+  bool changed = false;
+  for (auto& t : tabs_)
+    if (!t.closing && HostOf(t.url) == host && t.favicon != url) {
+      t.favicon = url;
+      changed = true;
+    }
+  if (changed) PushState();
+}
+
+CefRect MainWindow::ScreenBounds() {
+  return window_ ? window_->GetBoundsInScreen() : CefRect();
 }
 
 // ===========================================================================
@@ -679,19 +823,27 @@ bool Client::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser, CefRefPtr<C
   return router_->OnProcessMessageReceived(browser, frame, source, message);
 }
 
-bool Client::OnBeforePopup(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, int,
+bool Client::OnBeforePopup(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame>, int,
                            const CefString& target_url, const CefString&,
-                           cef_window_open_disposition_t, bool, const CefPopupFeatures&,
-                           CefWindowInfo&, CefRefPtr<CefClient>&, CefBrowserSettings&,
-                           CefRefPtr<CefDictionaryValue>&, bool*) {
-  // Las ventanas emergentes se abren como pestañas nuevas.
+                           cef_window_open_disposition_t disposition, bool,
+                           const CefPopupFeatures&, CefWindowInfo&, CefRefPtr<CefClient>&,
+                           CefBrowserSettings&, CefRefPtr<CefDictionaryValue>&, bool*) {
+  // Las ventanas emergentes se abren como pestañas nuevas (Shift+clic: ventana nueva,
+  // Ctrl+clic o clic del medio: pestaña en segundo plano).
   const std::string url = target_url.ToString();
   if (IsInternalUrl(url)) return true;  // las webs no abren páginas internas
+  const int bid = browser ? browser->GetIdentifier() : -1;
   CefPostTask(TID_UI, base::BindOnce(
-                          [](std::string url) {
-                            if (MainWindow* w = Browser::Get().main()) w->NewTab(url);
+                          [](std::string url, int bid, cef_window_open_disposition_t d) {
+                            Browser& app = Browser::Get();
+                            if (d == CEF_WOD_NEW_WINDOW) { app.NewWindow(url); return; }
+                            MainWindow* w = app.WindowForBrowserId(bid);
+                            if (!w) w = app.main();
+                            if (!w) return;
+                            Tab* t = w->FindByBrowserId(bid);
+                            w->NewTab(url, d != CEF_WOD_NEW_BACKGROUND_TAB, t ? t->id : -1);
                           },
-                          url));
+                          url, bid, disposition));
   return true;
 }
 
@@ -700,32 +852,37 @@ void Client::OnAfterCreated(CefRefPtr<CefBrowser>) {
 }
 
 bool Client::DoClose(CefRefPtr<CefBrowser> browser) {
-  if (MainWindow* w = Browser::Get().main()) return w->HandleTabDoClose(browser);
+  if (MainWindow* w = Browser::Get().WindowFor(browser)) return w->HandleTabDoClose(browser);
   return false;
 }
 
 void Client::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   router_->OnBeforeClose(browser);
   pending_shot_.erase(browser->GetIdentifier());
-  if (MainWindow* w = Browser::Get().main()) w->OnBrowserClosed(browser);
+  Weights::Get().Remove(browser->GetIdentifier());
+  if (MainWindow* w = Browser::Get().WindowFor(browser)) w->OnBrowserClosed(browser);
   Browser::Get().OnBrowserDestroyed();
 }
 
 void Client::OnLoadingStateChange(CefRefPtr<CefBrowser> browser, bool loading, bool can_back,
                                   bool can_forward) {
-  MainWindow* w = Browser::Get().main();
+  MainWindow* w = Browser::Get().WindowFor(browser);
   Tab* t = w ? w->FindByBrowser(browser) : nullptr;
   if (!t) return;
   t->loading = loading;
   t->can_back = can_back;
   t->can_forward = can_forward;
   w->PushState();
+  if (!loading) {
+    Weights::Get().Finished(browser->GetIdentifier());
+    PushWeight(browser->GetIdentifier());
+  }
 }
 
 void Client::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                          ErrorCode code, const CefString& text, const CefString& url) {
   if (code == ERR_ABORTED || !frame->IsMain()) return;
-  MainWindow* w = Browser::Get().main();
+  MainWindow* w = Browser::Get().WindowFor(browser);
   if (!w || !w->FindByBrowser(browser)) return;
   if (IsInternalUrl(url.ToString())) return;
   std::string name = text.ToString();
@@ -751,7 +908,13 @@ void Client::OnLoadError(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> fram
 void Client::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                        int http_status) {
   if (!frame->IsMain()) return;
-  MainWindow* w = Browser::Get().main();
+  // Herramientas de desarrollador con los colores de Andromeda.
+  const std::string frame_url = frame->GetURL().ToString();
+  if (frame_url.rfind("devtools://", 0) == 0) {
+    ApplyPageThemes(browser, frame, frame_url);
+    return;
+  }
+  MainWindow* w = Browser::Get().WindowFor(browser);
   if (!w || !w->FindByBrowser(browser)) return;
   const int id = browser->GetIdentifier();
   auto it = pending_errors_.find(id);
@@ -765,6 +928,11 @@ void Client::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
     return;
   }
   const std::string url = frame->GetURL().ToString();
+  if (Tab* vt = w->FindByBrowser(browser); vt && vt->url.rfind("view-source:", 0) == 0) {
+    ApplyPageThemes(browser, frame, vt->url);
+    return;
+  }
+  ApplyPageThemes(browser, frame, url);
   if (IsInternalUrl(url) || url.rfind("http", 0) != 0) return;
   if (http_status < 400) {
     Tab* t = w->FindByBrowser(browser);
@@ -843,17 +1011,21 @@ void Client::ShowErrorPage(CefRefPtr<CefFrame> frame, const std::string& type, i
 void Client::OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                              const CefString& url) {
   if (!frame->IsMain()) return;
-  MainWindow* w = Browser::Get().main();
+  MainWindow* w = Browser::Get().WindowFor(browser);
   Tab* t = w ? w->FindByBrowser(browser) : nullptr;
   if (!t) return;
   const std::string u = url.ToString();
   if (u.rfind("chrome-error://", 0) == 0) return;  // se mantiene la URL que falló
+  // El código fuente se informa sin el prefijo: se conserva "view-source:".
+  if (t->url.rfind("view-source:", 0) == 0 && t->url.compare(12, std::string::npos, u) == 0) return;
+  if (HostOf(u) != HostOf(t->url) || t->favicon.empty())
+    t->favicon = Store::Get().FaviconUrl(HostOf(u));
   t->url = u;
   w->PushState();
 }
 
 void Client::OnTitleChange(CefRefPtr<CefBrowser> browser, const CefString& title) {
-  MainWindow* w = Browser::Get().main();
+  MainWindow* w = Browser::Get().WindowFor(browser);
   Tab* t = w ? w->FindByBrowser(browser) : nullptr;
   if (!t) return;
   t->title = title.ToString();
@@ -866,7 +1038,7 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
                               const CefString& message, const CefString&, int) {
   // Botón "Ver respuesta original del servidor" de la página de error HTTP.
   if (message == "andromeda:show-original") {
-    MainWindow* w = Browser::Get().main();
+    MainWindow* w = Browser::Get().WindowFor(browser);
     if (w && w->FindByBrowser(browser)) {
       Browser::Get().AllowOriginalOnce(browser->GetIdentifier());
       browser->Reload();
@@ -876,7 +1048,7 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
   // Inicio de sesión detectado por password-capture.js.
   const std::string msg = message.ToString();
   if (msg.rfind("andromeda:pw:", 0) == 0) {
-    MainWindow* w = Browser::Get().main();
+    MainWindow* w = Browser::Get().WindowFor(browser);
     if (!w || !w->FindByBrowser(browser) || !Settings::Get().GetBool("save_passwords")) return true;
     CefRefPtr<CefValue> v = CefParseJSON(msg.substr(13), JSON_PARSER_RFC);
     if (!v || v->GetType() != VTYPE_DICTIONARY) return true;
@@ -909,7 +1081,7 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
     if (d->GetString("nonce").ToString() != it->second) return true;
     pending_shot_.erase(it);
     const std::string mode = d->GetString("mode").ToString();
-    MainWindow* w = Browser::Get().main();
+    MainWindow* w = Browser::Get().WindowFor(browser);
     if (mode == "gallery") {
       if (w) w->NewTab("andromeda://screenshots/");
     } else if (mode == "visible") {
@@ -928,7 +1100,7 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
   }
   // El usuario eligió una cuenta en la lista del formulario (password-fill.js).
   if (msg.rfind("andromeda:pwfill:", 0) == 0) {
-    MainWindow* w = Browser::Get().main();
+    MainWindow* w = Browser::Get().WindowFor(browser);
     if (!w || !w->FindByBrowser(browser)) return true;
     const int id = std::atoi(msg.c_str() + 17);
     Store::Credential c;
@@ -943,20 +1115,34 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
 
 bool Client::OnPreKeyEvent(CefRefPtr<CefBrowser> browser, const CefKeyEvent& e,
                            CefEventHandle, bool*) {
-  if (e.type != KEYEVENT_RAWKEYDOWN) return false;
-  MainWindow* w = Browser::Get().main();
-  if (!w || !w->OwnsBrowser(browser)) return false;
+  MainWindow* w = Browser::Get().WindowFor(browser);
+  if (!w) return false;
+  const int k = e.windows_key_code;
   const bool ctrl = e.modifiers & EVENTFLAG_CONTROL_DOWN;
   const bool shift = e.modifiers & EVENTFLAG_SHIFT_DOWN;
   const bool alt = e.modifiers & EVENTFLAG_ALT_DOWN;
-  const int k = e.windows_key_code;
+
+  // Alt sola (apretar y soltar sin otra tecla): muestra u oculta la barra de menú.
+  if (k == 0x12) {  // VK_MENU
+    if (e.type == KEYEVENT_RAWKEYDOWN) alt_alone_ = !ctrl && !shift;
+    if (e.type == KEYEVENT_KEYUP && alt_alone_) {
+      alt_alone_ = false;
+      if (Settings::Get().GetString("menubar") != "never") w->SendCommand("menubar-toggle");
+    }
+    return false;
+  }
+  if (e.type == KEYEVENT_RAWKEYDOWN) alt_alone_ = false;
+  if (e.type != KEYEVENT_RAWKEYDOWN) return false;
+
   Tab* t = w->Active();
   CefRefPtr<CefBrowser> tb = t ? t->browser : nullptr;
 
   if (ctrl && !alt) {
     switch (k) {
-      case 'T': w->NewTab(kNewTabUrl); w->SendCommand("focus-url"); return true;
-      case 'W': if (t) w->CloseTab(t->id); return true;
+      case 'T': RunCommand(w, CMD_NEW_TAB); return true;
+      case 'N': RunCommand(w, CMD_NEW_WINDOW); return true;
+      case 'W': RunCommand(w, shift ? CMD_CLOSE_WINDOW : CMD_CLOSE_TAB); return true;
+      case 'Q': RunCommand(w, CMD_QUIT); return true;
       case 'L': w->SendCommand("focus-url"); return true;
       case 'F': w->SendCommand("find"); return true;
       case 'R': if (tb) shift ? tb->ReloadIgnoreCache() : tb->Reload(); return true;
@@ -966,42 +1152,47 @@ bool Client::OnPreKeyEvent(CefRefPtr<CefBrowser> browser, const CefKeyEvent& e,
       case 0xBB: case 0x6B: w->ZoomStep(1); return true;                   // +
       case 0xBD: case 0x6D: w->ZoomStep(-1); return true;                  // -
       case '0': case 0x60: w->ZoomStep(0); return true;                    // 0
-      case 'I': if (shift && tb) tb->GetHost()->ShowDevTools(CefWindowInfo(), nullptr, CefBrowserSettings(), CefPoint()); return shift;
-      case 'P': if (shift) { w->NewTab("andromeda://setup/"); return true; } return false;
-      case 'S': if (shift && tb) { TakeScreenshot(tb); return true; } return false;
-      case 'H': w->NewTab("andromeda://history/"); return true;
-      case 'D':
-        if (t && t->url.rfind("http", 0) == 0) {
-          Store::Get().ToggleBookmark(t->url, t->title);
-          w->PushState();
-        }
-        return true;
-      case 'O': if (shift) { w->NewTab("andromeda://bookmarks/"); return true; } return false;
+      case 'I': RunCommand(w, shift ? CMD_DEVTOOLS : CMD_PAGE_INFO); return true;
+      case 'P': if (shift) w->NewTab("andromeda://setup/"); else RunCommand(w, CMD_PRINT); return true;
+      case 'S': RunCommand(w, shift ? CMD_SCREENSHOT : CMD_SAVE_PDF); return true;
+      case 'U': RunCommand(w, CMD_VIEW_SOURCE); return true;
+      case 'E': if (shift) { RunCommand(w, CMD_TOGGLE_WEIGHT); return true; } return false;
+      case 'H': RunCommand(w, CMD_HISTORY); return true;
+      case 'D': RunCommand(w, CMD_TOGGLE_BOOKMARK); return true;
+      case 'O': RunCommand(w, shift ? CMD_BOOKMARKS : CMD_OPEN_FILE); return true;
     }
   }
   if (alt && !ctrl) {
     if (k == 0x25 && tb) { tb->GoBack(); return true; }     // Alt+←
     if (k == 0x27 && tb) { tb->GoForward(); return true; }  // Alt+→
     if (k == 0x24) { w->Navigate(kNewTabUrl); return true; }  // Alt+Inicio
+    // Alt+letra: abre ese menú de la barra de menú.
+    static const std::map<int, const char*> kMenus = {
+        {'A', "file"}, {'E', "edit"}, {'V', "view"}, {'H', "history"},
+        {'F', "bookmarks"}, {'R', "tools"}, {'Y', "help"}};
+    auto it = kMenus.find(k);
+    if (it != kMenus.end() && !shift && Settings::Get().GetString("menubar") != "never") {
+      CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
+      d->SetString("name", it->second);
+      w->SendCommand("menubar-open", Json(d));
+      return true;
+    }
   }
   if (!ctrl && !alt) {
     if (k == 0x74 && tb) { tb->Reload(); return true; }  // F5
     if (k == 0x7B && tb) {                                // F12
       if (tb->GetHost()->HasDevTools()) tb->GetHost()->CloseDevTools();
-      else tb->GetHost()->ShowDevTools(CefWindowInfo(), nullptr, CefBrowserSettings(), CefPoint());
+      else OpenDevTools(tb);
       return true;
     }
-    if (k == 0x7A) {  // F11
-      if (auto win = w->window()) win->SetFullscreen(!win->IsFullscreen());
-      return true;
-    }
+    if (k == 0x7A) { RunCommand(w, CMD_FULLSCREEN); return true; }  // F11
   }
   return false;
 }
 
-void Client::OnFindResult(CefRefPtr<CefBrowser>, int, int count, const CefRect&, int active,
+void Client::OnFindResult(CefRefPtr<CefBrowser> browser, int, int count, const CefRect&, int active,
                           bool) {
-  if (MainWindow* w = Browser::Get().main()) {
+  if (MainWindow* w = Browser::Get().WindowFor(browser)) {
     CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
     d->SetInt("count", count);
     d->SetInt("active", active);
@@ -1036,8 +1227,19 @@ void Client::OnRenderProcessTerminated(CefRefPtr<CefBrowser> browser, Terminatio
 }
 
 CefResourceRequestHandler::ReturnValue Client::OnBeforeResourceLoad(
-    CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request,
+    CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, CefRefPtr<CefRequest> request,
     CefRefPtr<CefCallback>) {
+  // Peso del sitio: una carga nueva del documento principal reinicia la cuenta, y en el
+  // modo "sin multimedia" se bloquean imágenes y videos.
+  if (browser) {
+    const int bid = browser->GetIdentifier();
+    const cef_resource_type_t type = request->GetResourceType();
+    if (type == RT_MAIN_FRAME) Weights::Get().StartPage(bid);
+    else if (Weights::IsMediaType(type) && Weights::Get().NoMedia(bid)) {
+      Weights::Get().Blocked(bid);
+      return RV_CANCEL;
+    }
+  }
   Settings& s = Settings::Get();
   if (s.send_gpc) {
     request->SetHeaderByName("Sec-GPC", "1", true);
@@ -1063,6 +1265,151 @@ bool Client::OnResourceResponse(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFram
   return false;
 }
 
+void Client::OnResourceLoadComplete(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame>,
+                                    CefRefPtr<CefRequest> request,
+                                    CefRefPtr<CefResponse> response, URLRequestStatus status,
+                                    int64_t received) {
+  if (!browser || status == UR_CANCELED) return;
+  const std::string url = request->GetURL().ToString();
+  if (url.rfind("andromeda:", 0) == 0 || url.rfind("devtools:", 0) == 0) return;
+  const std::string mime = response ? response->GetMimeType().ToString() : "";
+  const int bid = browser->GetIdentifier();
+  Weights::Get().Add(bid, Weights::CategoryFor(request->GetResourceType(), mime), received, url);
+  CefPostTask(TID_UI, base::BindOnce(
+                          [](CefRefPtr<Client> c, int bid) { c->ScheduleWeightPush(bid); },
+                          CefRefPtr<Client>(this), bid));
+}
+
+void Client::ScheduleWeightPush(int bid) {
+  // Como mucho una actualización cada 400 ms por pestaña.
+  if (!weight_push_pending_.insert(bid).second) return;
+  CefPostDelayedTask(TID_UI, base::BindOnce(
+                                 [](CefRefPtr<Client> c, int bid) {
+                                   c->weight_push_pending_.erase(bid);
+                                   c->PushWeight(bid);
+                                 },
+                                 CefRefPtr<Client>(this), bid),
+                     400);
+}
+
+void Client::PushWeight(int bid) {
+  if (!Settings::Get().GetBool("weightbar")) return;
+  MainWindow* w = Browser::Get().WindowForBrowserId(bid);
+  if (!w) return;
+  Tab* t = w->Active();
+  if (!t || !t->browser || t->browser->GetIdentifier() != bid) return;
+  CefRefPtr<CefDictionaryValue> d = Weights::Get().Stats(bid, false);
+  d->SetString("url", t->url);
+  w->SendCommand("weight", Json(d));
+}
+
+int Client::HttpStatus(int bid) {
+  std::lock_guard<std::mutex> g(status_lock_);
+  auto it = main_status_.find(bid);
+  return it == main_status_.end() ? 0 : it->second;
+}
+
+namespace {
+// Recibe el favicon descargado y lo guarda por host.
+class FaviconDone : public CefDownloadImageCallback {
+ public:
+  explicit FaviconDone(std::string host) : host_(std::move(host)) {}
+  void OnDownloadImageFinished(const CefString&, int, CefRefPtr<CefImage> image) override {
+    if (!image || image->IsEmpty()) return;
+    int w = 0, h = 0;
+    CefRefPtr<CefBinaryValue> png = image->GetAsPNG(2.0f, true, w, h);
+    if (!png) png = image->GetAsPNG(1.0f, true, w, h);
+    if (!png) return;
+    std::string data(png->GetSize(), '\0');
+    png->GetData(&data[0], data.size(), 0);
+    Store::Get().SetFavicon(host_, data);
+    // Todas las pestañas de ese sitio muestran el icono nuevo.
+    const std::string url = Store::Get().FaviconUrl(host_);
+    for (MainWindow* win : Browser::Get().Windows()) win->UpdateFavicon(host_, url);
+  }
+
+ private:
+  std::string host_;
+  IMPLEMENT_REFCOUNTING(FaviconDone);
+};
+}  // namespace
+
+void Client::OnFaviconURLChange(CefRefPtr<CefBrowser> browser,
+                                const std::vector<CefString>& icon_urls) {
+  MainWindow* w = Browser::Get().WindowFor(browser);
+  Tab* t = w ? w->FindByBrowser(browser) : nullptr;
+  if (!t || icon_urls.empty()) return;
+  const std::string host = HostOf(browser->GetMainFrame()->GetURL().ToString());
+  if (host.empty() || t->url.rfind("http", 0) != 0) return;
+  // Se pide el icono más grande hasta 64 px; al llegar se actualizan las pestañas.
+  browser->GetHost()->DownloadImage(icon_urls[0], true, 64, false, new FaviconDone(host));
+}
+
+void Client::OnBeforeContextMenu(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame>,
+                                 CefRefPtr<CefContextMenuParams> params,
+                                 CefRefPtr<CefMenuModel> model) {
+  BuildContextMenu(browser, params, model);
+}
+
+bool Client::OnContextMenuCommand(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame>,
+                                  CefRefPtr<CefContextMenuParams> params, int command_id,
+                                  EventFlags) {
+  return RunContextCommand(browser, params, command_id);
+}
+
+bool Client::OnBeforeDownload(CefRefPtr<CefBrowser>, CefRefPtr<CefDownloadItem>,
+                              const CefString& suggested_name,
+                              CefRefPtr<CefBeforeDownloadCallback> callback) {
+  // Se pregunta dónde guardar, empezando en la carpeta de descargas.
+  callback->Continue(UserDir("DOWNLOAD", "Downloads") + "/" + suggested_name.ToString(), true);
+  return true;
+}
+
+void Client::OnDownloadUpdated(CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> item,
+                               CefRefPtr<CefDownloadItemCallback>) {
+  if (!item->IsComplete()) return;
+  MainWindow* w = Browser::Get().WindowFor(browser);
+  if (!w) w = Browser::Get().main();
+  if (!w) return;
+  CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
+  d->SetString("text", "Descarga completa: " + item->GetFullPath().ToString());
+  w->SendCommand("toast", Json(d));
+}
+
+// Temas propios: código fuente, listados de directorios y DevTools.
+void Client::ApplyPageThemes(CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
+                             const std::string& url) {
+  Settings& s = Settings::Get();
+  auto inject_css = [&](const std::string& css, const char* id) {
+    if (css.empty()) return;
+    frame->ExecuteJavaScript(
+        "(function(c){var s=document.getElementById('" + std::string(id) +
+            "')||document.createElement('style');s.id='" + id +
+            "';s.textContent=c;(document.head||document.documentElement).appendChild(s);})(" +
+            JsonString(css) + ");",
+        "andromeda://ui/", 0);
+  };
+  if (url.rfind("view-source:", 0) == 0) {
+    if (s.GetBool("theme_viewsource")) inject_css(ReadUiFile("css/view-source.css"), "andromeda-vs");
+  } else if (url.rfind("devtools://", 0) == 0) {
+    if (s.GetBool("theme_devtools")) {
+      // DevTools en modo oscuro (una sola vez: se guarda en sus preferencias) y con la paleta.
+      frame->ExecuteJavaScript(
+          "try{if(!document.documentElement.classList.contains('theme-with-dark-background')"
+          "&&!sessionStorage.andromedaDark&&window.InspectorFrontendHost){sessionStorage."
+          "andromedaDark=1;InspectorFrontendHost.setPreference('uiTheme','\\\"dark\\\"');"
+          "location.reload();}}catch(e){}",
+          url, 0);
+      inject_css(ReadUiFile("css/devtools.css"), "andromeda-dt");
+    }
+  } else if (url.rfind("http", 0) == 0 || url.rfind("file:", 0) == 0) {
+    if (s.GetBool("theme_dirlist")) {
+      static const std::string js = ReadUiFile("js/dirlist.js");
+      if (!js.empty()) frame->ExecuteJavaScript(js, "andromeda://ui/js/dirlist.js", 0);
+    }
+  }
+}
+
 void Client::TakeScreenshot(CefRefPtr<CefBrowser> browser) {
   static const std::string picker = ReadUiFile("js/screenshot-picker.js");
   if (picker.empty()) { CaptureScreenshot(browser, "visible", nullptr); return; }
@@ -1085,10 +1432,11 @@ void Client::CaptureScreenshot(CefRefPtr<CefBrowser> browser, const std::string&
                                CefRefPtr<CefDictionaryValue> clip) {
   static int next_id = 1000;
   const int id = ++next_id;
-  MainWindow* w = Browser::Get().main();
+  MainWindow* w = Browser::Get().WindowFor(browser);
   Tab* t = w ? w->FindByBrowser(browser) : nullptr;
   CefRefPtr<ScreenshotObserver> obs = new ScreenshotObserver(
-      id, browser->GetMainFrame()->GetURL().ToString(), t ? t->title : "", mode);
+      id, browser->GetIdentifier(), browser->GetMainFrame()->GetURL().ToString(),
+      t ? t->title : "", mode);
   obs->set_registration(browser->GetHost()->AddDevToolsMessageObserver(obs));
   CefRefPtr<CefDictionaryValue> params = CefDictionaryValue::Create();
   params->SetString("format", "png");
@@ -1139,9 +1487,13 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
   if (cmd == "settings.set") {
     settings.Merge(args);
     app.ApplyPrivacyPreferences();
+    // Las ventanas actualizan menús, botones y barras al instante.
+    app.Broadcast("settings", Json(settings.ToDictionary()));
     callback->Success("true");
     return true;
   }
+  // Información de la página (ventana andromeda://pageinfo).
+  if (HandlePageInfoQuery(cmd, args, callback)) return true;
   if (cmd == "app.about") {
     CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
     d->SetString("Versión", kVersion);
@@ -1178,7 +1530,7 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
   }
   if (cmd == "bookmarks.remove") {
     store.RemoveBookmark(args->GetString("url").ToString());
-    if (MainWindow* mw = app.main()) mw->PushState();
+    for (MainWindow* mw : app.Windows()) mw->PushState();
     callback->Success("true");
     return true;
   }
@@ -1277,7 +1629,8 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
   }
   if (cmd == "passwords.remove") { store.RemovePassword(args->GetInt("id")); callback->Success("true"); return true; }
 
-  MainWindow* w = app.main();
+  MainWindow* w = app.WindowFor(browser);
+  if (!w) w = app.main();
   if (!w) {
     callback->Failure(503, "ventana no disponible");
     return true;
@@ -1288,6 +1641,59 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
 
   if (cmd == "shell.ready") w->OnShellReady();
   else if (cmd == "tab.new") w->NewTab(args->GetString("url").ToString());
+  else if (cmd == "window.new") app.NewWindow(args->HasKey("url") ? args->GetString("url").ToString() : kNewTabUrl);
+  else if (cmd == "menu.show") w->ShowAppMenu(args->GetString("name").ToString(), args->GetInt("x"), args->GetInt("y"));
+  else if (cmd == "command") {
+    // Por nombre, para no depender de los números en la interfaz.
+    static const std::map<std::string, int> kNames = {
+        {"toggle-weight", CMD_TOGGLE_WEIGHT}, {"devtools", CMD_DEVTOOLS},
+        {"view-source", CMD_VIEW_SOURCE},     {"print", CMD_PRINT},
+        {"save-pdf", CMD_SAVE_PDF},           {"new-window", CMD_NEW_WINDOW},
+        {"page-info", CMD_PAGE_INFO},         {"open-file", CMD_OPEN_FILE}};
+    auto it = kNames.find(args->GetString("name").ToString());
+    if (it != kNames.end()) RunCommand(w, it->second);
+  }
+  else if (cmd == "page.info" && t) OpenPageInfo(t->id, args->GetString("section").ToString());
+  else if (cmd == "weight.reload" && tb) {
+    const std::string mode = args->GetString("mode").ToString();
+    Weights::Get().SetNoMediaNext(tb->GetIdentifier(), mode == "nomedia");
+    mode == "normal" ? tb->Reload() : tb->ReloadIgnoreCache();
+  } else if (cmd == "weight.get" && tb) {
+    PushWeight(tb->GetIdentifier());
+  } else if (cmd == "tab.drop") {
+    // Pestaña soltada en la barra de pestañas de esta ventana (de esta u otra ventana).
+    const int id = args->GetInt("tab");
+    const int index = args->GetInt("index");
+    MainWindow* owner = nullptr;
+    if (app.FindTab(id, &owner) && owner) {
+      if (owner == w) {
+        w->MoveTab(id, index);
+      } else {
+        Tab moved;
+        if (owner->DetachTab(id, moved)) w->AttachTab(moved, index);
+      }
+    }
+  } else if (cmd == "tab.dragout") {
+    // Pestaña soltada fuera de las barras de pestañas: otra ventana o una ventana nueva.
+    const int id = args->GetInt("tab");
+    const int x = args->GetInt("x"), y = args->GetInt("y");
+    MainWindow* owner = nullptr;
+    if (app.FindTab(id, &owner) && owner) {
+      MainWindow* target = nullptr;
+      for (MainWindow* x2 : app.Windows()) {
+        const CefRect r = x2->ScreenBounds();
+        if (x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height) target = x2;
+      }
+      if (target == owner) {
+        // soltada dentro de su propia ventana: no se mueve
+      } else if (target) {
+        Tab moved;
+        if (owner->DetachTab(id, moved)) target->AttachTab(moved);
+      } else if (owner->TabCount() > 1) {
+        app.NewWindowWithTab(id, x, y);
+      }
+    }
+  }
   else if (cmd == "tab.close") w->CloseTab(args->GetInt("id"));
   else if (cmd == "tab.select") w->SelectTab(args->GetInt("id"));
   else if (cmd == "nav.go") {
@@ -1306,7 +1712,7 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
   else if (cmd == "ui.height") w->SetShellHeight(args->GetInt("px"));
   else if (cmd == "page.screenshot" && tb) TakeScreenshot(tb);
   else if (cmd == "devtools.open" && tb)
-    tb->GetHost()->ShowDevTools(CefWindowInfo(), nullptr, CefBrowserSettings(), CefPoint());
+    OpenDevTools(tb);
   else if (cmd == "data.clear") app.ClearBrowsingData(tb ? tb : browser);
   else if (cmd == "bookmark.toggle") {
     if (t && t->url.rfind("http", 0) == 0) Store::Get().ToggleBookmark(t->url, t->title);

@@ -34,6 +34,7 @@
   #top a:hover { border-color: var(--line); background: rgba(28, 32, 54, .8); }
   #top .tile { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center;
     justify-content: center; font-weight: 600; font-size: 17px; color: #fff; text-transform: uppercase; }
+  #top .tile img { width: 22px; height: 22px; object-fit: contain; }
   #top span { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     color: var(--muted); }
   /* Panel de personalización */
@@ -114,8 +115,15 @@ async function loadTop() {
     a.href = s.url;
     a.title = (s.title || host) + '\n' + s.url;
     a.innerHTML = '<div class="tile"></div><span></span>';
-    a.firstChild.textContent = host[0] || '?';
-    a.firstChild.style.background = tileColor(host);
+    const tile = a.firstChild;
+    const letter = () => { tile.textContent = host[0] || '?'; tile.style.background = tileColor(host); };
+    try {
+      const img = document.createElement('img');
+      img.alt = ''; img.onerror = letter;
+      img.src = 'andromeda://favicon/' + new URL(s.url).hostname;
+      tile.style.background = 'rgba(28, 32, 54, .9)';
+      tile.appendChild(img);
+    } catch (e) { letter(); }
     a.lastChild.textContent = s.title || host;
     top.appendChild(a);
   }

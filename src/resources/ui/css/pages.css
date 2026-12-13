@@ -40,6 +40,8 @@ h2 { font-weight: 500; font-size: 15px; margin: 32px 0 12px; }
 .day { color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 22px 0 6px; }
 .tile { width: 32px; height: 32px; border-radius: 8px; flex: none; display: flex; align-items: center;
   justify-content: center; font-weight: 600; color: #fff; text-transform: uppercase; }
+.tile.fav { background: var(--bg-3); border: 1px solid var(--line); }
+.tile.fav img { width: 18px; height: 18px; object-fit: contain; }
 .saved { color: var(--ok); font-size: 13px; opacity: 0; transition: opacity .3s; }
 .saved.show { opacity: 1; }
 button .icon { margin-right: 6px; vertical-align: -3px; }

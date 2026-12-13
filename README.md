@@ -12,7 +12,7 @@ interfaz y las funciones son propias.
 
 > M31 y NGC 224 son los dos nombres de catálogo de la galaxia de Andrómeda.
 
-## Qué hay en M31 alpha 0.1
+## Qué hay en M31 alpha 0.2
 
 - Pantalla de inicio de 450×700 con una galaxia animada y una barra de carga.
 - Ventana con pestañas, barra de direcciones (busca o navega), atrás, adelante y recargar.
@@ -39,6 +39,20 @@ interfaz y las funciones son propias.
 - **Nueva pestaña configurable**: galaxia animada o fondo simple, y mostrar u ocultar el logo,
   los atajos y las páginas más visitadas.
 - **Temas de sitios**: Google con los colores de Andromeda y su logo dibujado con estrellas.
+- **Varias ventanas**: `Ctrl+N` abre otra; las pestañas se reordenan arrastrándolas, pasan a otra
+  ventana soltándolas en su barra o se separan en una ventana nueva soltándolas afuera.
+- **Menús propios** con los colores de Andromeda: menú principal (botón de menú), menú contextual (enlaces,
+  imágenes, selección, edición, ortografía, "Ver código fuente" en una pestaña, imprimir,
+  inspeccionar) y **barra de menú** que aparece al apretar `Alt` (`Alt+A`, `E`, `V`, `H`, `F`, `R`, `Y`).
+- **Información de la página** (`Ctrl+I` o el candado): general, medios (vista previa y guardar),
+  permisos por sitio, seguridad y certificado (con huella SHA-256), cookies y datos del sitio, y peso.
+- **Peso del sitio** (`Ctrl+Shift+E`): barra con los bytes por tipo de archivo, peso sin
+  multimedia y botones para recargar sin imágenes ni videos o sin caché.
+- **Interfaz configurable** (`andromeda://settings/#interfaz`): qué menús tiene la barra de menú,
+  qué botones tiene la barra de herramientas y si la barra de menú se muestra siempre, con `Alt` o nunca.
+- **Favicons** de los sitios en pestañas, historial, favoritos, contraseñas y nueva pestaña.
+- **Estilos propios** para los listados de directorios de servidores (Apache, nginx, Python) y de
+  `file://`, para el código fuente (`view-source:`) y para DevTools, que se abre en su propia ventana.
 - No usa servicios de Google: sin telemetría, sin pings y sin actualizaciones de componentes.
 
 ### Atajos
@@ -46,6 +60,14 @@ interfaz y las funciones son propias.
 | Atajo | Acción |
 |---|---|
 | `Ctrl+T` / `Ctrl+W` | Abrir / cerrar pestaña |
+| `Ctrl+N` / `Ctrl+Shift+W` | Abrir / cerrar ventana |
+| `Ctrl+Q` | Salir |
+| `Alt` | Mostrar la barra de menú |
+| `Ctrl+P` / `Ctrl+S` | Imprimir / guardar como PDF |
+| `Ctrl+U` | Ver código fuente en una pestaña |
+| `Ctrl+I` | Información de la página |
+| `Ctrl+Shift+E` | Barra de peso del sitio |
+| `Ctrl+O` | Abrir un archivo |
 | `Ctrl+Tab`, `Ctrl+RePág/AvPág` | Cambiar de pestaña |
 | `Ctrl+L` | Ir a la barra de direcciones |
 | `Ctrl+F` | Buscar en la página |

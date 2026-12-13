@@ -1,0 +1,52 @@
+/* Andromeda — herramientas de desarrollador con los colores del navegador.
+   DevTools usa variables --sys-color-*; las de :root llegan también a los shadow roots. */
+:root, :root.theme-with-dark-background, .theme-with-dark-background {
+  --sys-color-cdt-base: #0d0f1a !important;
+  --sys-color-cdt-base-container: #141728 !important;
+  --sys-color-base: #0d0f1a !important;
+  --sys-color-base-container: #141728 !important;
+  --sys-color-base-container-elevated: #1c2036 !important;
+  --sys-color-surface: #0d0f1a !important;
+  --sys-color-surface1: #11142a !important;
+  --sys-color-surface2: #141728 !important;
+  --sys-color-surface3: #181c33 !important;
+  --sys-color-surface4: #1c2036 !important;
+  --sys-color-surface5: #21263f !important;
+  --sys-color-surface-variant: #1c2036 !important;
+  --sys-color-header-container: #141728 !important;
+  --sys-color-on-surface: #e6e9f8 !important;
+  --sys-color-on-surface-subtle: #8b92b8 !important;
+  --sys-color-on-surface-secondary: #8b92b8 !important;
+  --sys-color-token-subtle: #8b92b8 !important;
+  --sys-color-primary: #a596ff !important;
+  --sys-color-primary-bright: #b9a8ff !important;
+  --sys-color-on-primary: #0d0f1a !important;
+  --sys-color-tonal-container: #2b2560 !important;
+  --sys-color-on-tonal-container: #e0dcff !important;
+  --sys-color-tonal-outline: #5b4fc4 !important;
+  --sys-color-divider: #262b45 !important;
+  --sys-color-divider-on-tonal-container: #3a3370 !important;
+  --sys-color-neutral-outline: #3a4066 !important;
+  --sys-color-neutral-container: #1c2036 !important;
+  --sys-color-outline: #3a4066 !important;
+  --sys-color-state-hover-on-subtle: rgba(140, 125, 255, .10) !important;
+  --sys-color-state-hover-on-prominent: rgba(140, 125, 255, .18) !important;
+  --sys-color-state-focus-select: rgba(140, 125, 255, .22) !important;
+  --sys-color-state-ripple-primary: rgba(140, 125, 255, .3) !important;
+  --sys-color-state-focus-ring: #8c7dff !important;
+  --sys-color-token-tag: #8c7dff !important;
+  --sys-color-token-attribute: #ffcf8f !important;
+  --sys-color-token-attribute-value: #4fd6a0 !important;
+  --sys-color-token-string: #4fd6a0 !important;
+  --sys-color-token-keyword: #c58cff !important;
+  --sys-color-token-number: #ff8fb3 !important;
+  --sys-color-token-property: #6fd3ff !important;
+  --sys-color-token-comment: #5f668f !important;
+  --color-background: #0d0f1a !important;
+  --color-background-elevation-1: #141728 !important;
+  --color-background-elevation-2: #1c2036 !important;
+  --color-primary: #8c7dff !important;
+  --color-primary-variant: #a596ff !important;
+}
+body { background: #0d0f1a !important; }
+::selection { background: #3a2f8a; }

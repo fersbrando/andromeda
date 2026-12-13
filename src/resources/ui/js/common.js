@@ -3,13 +3,26 @@
   'use strict';
   const COLORS = ['#5b6cff', '#8c7dff', '#b48cff', '#d18cff', '#ff8fb1', '#ffb38f', '#4fd6a0', '#4fb8d6'];
   function host(url) { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return url; } }
+  function rawHost(url) { try { return new URL(url).hostname; } catch (e) { return ''; } }
+  // Icono del sitio (favicon guardado por el navegador) o, si no hay, la inicial en color.
   function tile(url) {
     const h = host(url);
     let n = 0; for (const c of h) n = (n * 31 + c.charCodeAt(0)) >>> 0;
     const el = document.createElement('div');
     el.className = 'tile';
-    el.textContent = h[0] || '?';
-    el.style.background = COLORS[n % COLORS.length];
+    const letter = () => {
+      el.classList.remove('fav');
+      el.textContent = h[0] || '?';
+      el.style.background = COLORS[n % COLORS.length];
+    };
+    const rh = rawHost(url);
+    if (!rh) { letter(); return el; }
+    el.classList.add('fav');
+    const img = document.createElement('img');
+    img.alt = '';
+    img.onerror = letter;
+    img.src = 'andromeda://favicon/' + rh;
+    el.appendChild(img);
     return el;
   }
   function iconButton(icon, title, onclick, extra) {
