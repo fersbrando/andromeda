@@ -1,6 +1,27 @@
-# Andromeda
+<p align="center">
+  <img src="docs/img/andromeda.png" alt="Logo de Andromeda" width="140">
+</p>
 
-Navegador web enfocado en la privacidad y en las herramientas para desarrolladores.
+<h1 align="center">Andromeda</h1>
+
+<p align="center">
+  Navegador web enfocado en la privacidad y en las herramientas para desarrolladores.<br>
+  Hecho en Argentina por <a href="https://erios.com.ar"><b>eRíos Sistemas</b></a> · Fernando S. Brandolini
+</p>
+
+<p align="center">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-M31%20alpha%200.2-8c7dff">
+  <img alt="Plataforma" src="https://img.shields.io/badge/plataforma-Linux-5b6cff">
+  <img alt="Motor" src="https://img.shields.io/badge/motor-Chromium%20(CEF%20158)-4fd6a0">
+  <img alt="Lenguaje" src="https://img.shields.io/badge/C%2B%2B-17-ffcf8f">
+  <img alt="Licencia" src="https://img.shields.io/badge/licencia-ASAL%201.0-ff6b7d">
+  <img alt="Hecho con Claude Code" src="https://img.shields.io/badge/hecho%20con-Claude%20Code-d97757">
+</p>
+
+<p align="center">
+  <img src="docs/img/capturas/navegacion.png" alt="Andromeda navegando Wikipedia con la barra de menú y la barra de peso del sitio" width="900">
+</p>
+
 Andromeda nació en C como un homenaje a Netscape. Ahora usa el motor de Chromium a través de
 [CEF](https://github.com/chromiumembedded/cef) (Chromium Embedded Framework), y toda la
 interfaz y las funciones son propias.
@@ -11,6 +32,35 @@ interfaz y las funciones son propias.
 | Estable | **NGC 224** | Planificada |
 
 > M31 y NGC 224 son los dos nombres de catálogo de la galaxia de Andrómeda.
+
+## Capturas
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/capturas/nueva-pestana.png" alt="Nueva pestaña con la galaxia animada"><br><sub><b>Nueva pestaña</b>: galaxia animada, buscador y sitios más visitados con su icono.</sub></td>
+    <td width="50%"><img src="docs/img/capturas/menu-contextual.png" alt="Menú contextual propio"><br><sub><b>Menú contextual propio</b>: PDF, imprimir, captura, código fuente, información e inspeccionar.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/capturas/info-pagina.png" alt="Información de la página, seguridad"><br><sub><b>Información de la página</b>: conexión, certificado y huella SHA-256.</sub></td>
+    <td><img src="docs/img/capturas/info-peso.png" alt="Peso del sitio por tipo de archivo"><br><sub><b>Peso del sitio</b>: bytes por tipo, sin multimedia y archivo por archivo.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/capturas/devtools.png" alt="Herramientas de desarrollador con el tema de Andromeda"><br><sub><b>DevTools</b> en su propia ventana, con los colores de Andromeda.</sub></td>
+    <td><img src="docs/img/capturas/codigo-fuente.png" alt="Código fuente de una página"><br><sub><b>Código fuente</b> en una pestaña (<code>Ctrl+U</code>), con tema oscuro.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/capturas/directorios.png" alt="Listado de directorio con estilo"><br><sub><b>Listados de carpetas</b> de servidores y archivos locales, con filtro y orden.</sub></td>
+    <td><img src="docs/img/capturas/historial.png" alt="Historial con favicons"><br><sub><b>Historial</b> con los iconos de cada sitio.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/capturas/contrasenas.png" alt="Administrador de contraseñas"><br><sub><b>Contraseñas</b> cifradas, con "Ir e ingresar", historial, exportar e importar.</sub></td>
+    <td><img src="docs/img/capturas/capturas.png" alt="Gestor de capturas de pantalla"><br><sub><b>Capturas</b>: recorte, área visible o página completa, filtradas por fecha y sitio.</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/img/capturas/interfaz.png" alt="Configuración de la interfaz"><br><sub><b>Interfaz configurable</b>: qué menús y botones se muestran.</sub></td>
+    <td align="center"><img src="docs/img/capturas/splash.png" alt="Pantalla de inicio" width="230"><br><sub><b>Pantalla de inicio</b> con la galaxia animada.</sub></td>
+  </tr>
+</table>
 
 ## Qué hay en M31 alpha 0.2
 
@@ -132,18 +182,39 @@ Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Créditos
 
-**Desarrollado por [eRíos Sistemas](https://erios.com.ar)**: Fernando S. Brandolini.
+<table>
+  <tr>
+    <td align="center" width="140">
+      <a href="https://erios.com.ar"><img src="docs/img/erios.svg" alt="Logo de eRíos Sistemas" width="96"></a>
+    </td>
+    <td>
+      <b>Desarrollado por <a href="https://erios.com.ar">eRíos Sistemas</a></b><br>
+      Software a medida y análisis de datos.<br><br>
+      <b>Fernando S. Brandolini</b>, creador y desarrollador de Andromeda.<br>
+      Instagram <a href="https://www.instagram.com/fernando.brandolini">@fernando.brandolini</a> ·
+      Facebook <a href="https://www.facebook.com/fersbrando">fersbrando</a> ·
+      X <a href="https://x.com/fersbrando">@fersbrando</a><br>
+      WhatsApp <a href="https://wa.me/543454432035">+54 345 443-2035</a> ·
+      Email <a href="mailto:fersbrando@gmail.com">fersbrando@gmail.com</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/img/andromeda.png" alt="Logo de Andromeda" width="72"></td>
+    <td>
+      Desarrollado con <a href="https://claude.com/claude-code"><b>Anthropic Claude Code</b></a>.<br>
+      Código fuente: <a href="https://github.com/fersbrando/andromeda">github.com/fersbrando/andromeda</a>
+    </td>
+  </tr>
+</table>
 
-- Instagram: [@fernando.brandolini](https://www.instagram.com/fernando.brandolini)
-- Facebook: [fersbrando](https://www.facebook.com/fersbrando) · X: [@fersbrando](https://x.com/fersbrando)
-- WhatsApp: [+54 345 443-2035](https://wa.me/543454432035) · Email: fersbrando@gmail.com
-
-Desarrollado con [Anthropic Claude Code](https://claude.com/claude-code).
-Código fuente: <https://github.com/fersbrando/andromeda>
+**Tecnología de terceros**
 
 - Motor: [Chromium](https://www.chromium.org/) a través de [CEF](https://github.com/chromiumembedded/cef) (BSD).
 - Iconos: [Lucide](https://lucide.dev) (ISC). Se descargaron una vez desde jsDelivr y vienen
   dentro del navegador, así Andromeda no hace pedidos a ningún CDN mientras lo usás.
+- Criptografía: [OpenSSL](https://www.openssl.org/) (Apache 2.0) para cifrar las contraseñas.
+
+El logo de Andromeda y el de eRíos Sistemas son marcas de sus dueños y no se pueden usar sin permiso.
 
 ## Licencia
 
