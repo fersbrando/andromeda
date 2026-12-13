@@ -96,3 +96,10 @@ Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 - Motor: [Chromium](https://www.chromium.org/) a través de [CEF](https://github.com/chromiumembedded/cef) (BSD).
 - Iconos: [Lucide](https://lucide.dev) (ISC). Se descargaron una vez desde jsDelivr y vienen
   dentro del navegador, así Andromeda no hace pedidos a ningún CDN mientras lo usás.
+
+## Licencia
+
+Andromeda es **código visible, no código abierto**. Podés ver el código, compilarlo, usarlo,
+enviar contribuciones y crear complementos. No se permite redistribuirlo, cambiarle el nombre
+o el logo, usarlo como base de otro proyecto ni copiar su código sin permiso escrito.
+Ver [LICENSE](LICENSE) y [CONTRIBUTING.md](CONTRIBUTING.md).

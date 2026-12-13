@@ -1,0 +1,133 @@
+LICENCIA DE CÓDIGO VISIBLE DE ANDROMEDA — versión 1.0
+Andromeda Source-Available License (ASAL) 1.0
+
+Copyright (c) 2026 fersbrando (https://github.com/fersbrando). Todos los derechos reservados,
+salvo los que esta licencia concede de forma expresa.
+
+Resumen (no reemplaza el texto completo): podés ver, compilar y usar Andromeda, ayudar a
+mejorarlo enviando contribuciones al repositorio oficial y crear complementos. No podés
+publicar copias ni versiones modificadas, cambiarle el nombre o el logo, usarlo como base de
+otro proyecto ni copiar su código a otros proyectos sin permiso escrito del titular.
+
+Summary (English, non-binding): you may view, build and use Andromeda, contribute to the
+official repository and create add-ons. You may not redistribute it, rebrand it, use it as
+the base of another project, or reuse its code elsewhere without written permission.
+
+
+1. DEFINICIONES
+
+   "Software": el código fuente, los binarios, la interfaz, la documentación y los demás
+   archivos del repositorio oficial https://github.com/fersbrando/andromeda, salvo los
+   componentes de terceros indicados en la cláusula 8.
+
+   "Titular": fersbrando, autor y dueño de Andromeda.
+
+   "Marcas de Andromeda": el nombre "Andromeda" aplicado a un navegador, los nombres de
+   versión "M31" y "NGC 224" usados para identificar el Software, sus logos, iconos
+   propios, la animación de inicio y cualquier signo distintivo del Software.
+
+   "Contribución": cualquier cambio, corrección, traducción, documentación u otro material
+   que alguien envía al repositorio oficial (por ejemplo, con un pull request).
+
+   "Complemento": una extensión que funciona con el Software a través de su sistema de
+   complementos o de su interfaz pública, sin incluir copias del código del Software.
+
+
+2. LO QUE ESTÁ PERMITIDO
+
+   a) Ver y estudiar el código fuente.
+   b) Descargar, compilar y ejecutar el Software para uso personal, educativo o interno
+      de una organización, sin costo.
+   c) Modificar el Software en una copia privada con el único fin de preparar
+      Contribuciones para el repositorio oficial, o de probarlo.
+   d) Hacer un fork dentro de GitHub únicamente para enviar pull requests al repositorio
+      oficial, según lo que exigen los Términos de Servicio de GitHub.
+   e) Crear, publicar y distribuir Complementos, bajo la licencia que elija su autor,
+      siempre que cumplan la cláusula 5.
+
+
+3. LO QUE NO ESTÁ PERMITIDO SIN PERMISO ESCRITO DEL TITULAR
+
+   a) Redistribuir, publicar, vender, alquilar o sublicenciar el Software, completo o en
+      parte, original o modificado, en código fuente o en binario.
+   b) Usar el Software como base, punto de partida o plantilla de otro proyecto,
+      producto o navegador, incluidos los forks que se distribuyan o mantengan aparte.
+   c) Copiar, adaptar o incorporar código, archivos o fragmentos del Software en otros
+      proyectos, propios o ajenos, cualquiera sea su licencia.
+   d) Cambiar el nombre, el logo, los nombres de versión o la identidad visual del
+      Software, o distribuirlo con otra marca.
+   e) Usar las Marcas de Andromeda en otros productos o servicios, o de una forma que
+      sugiera respaldo o vínculo oficial con el Titular.
+   f) Quitar o modificar los avisos de copyright, de licencia o de autoría.
+   g) Ofrecer el Software como servicio para terceros.
+
+
+4. CONTRIBUCIONES
+
+   Al enviar una Contribución al repositorio oficial, su autor:
+
+   a) declara que es autor de la Contribución o que tiene derecho a enviarla;
+   b) le concede al Titular una licencia perpetua, mundial, gratuita, no exclusiva,
+      irrevocable y transferible para usar, copiar, modificar, publicar, distribuir y
+      sublicenciar la Contribución como parte del Software o de forma independiente,
+      incluso bajo otras licencias en el futuro;
+   c) acepta que la Contribución quede regida por esta licencia dentro del Software;
+   d) conserva la autoría y figura en el historial y en los créditos del proyecto.
+
+
+5. COMPLEMENTOS
+
+   a) Los Complementos pertenecen a sus autores y pueden distribuirse bajo la licencia que
+      ellos elijan.
+   b) Un Complemento no puede incluir ni redistribuir código del Software, salvo las
+      definiciones mínimas de la interfaz pública de complementos que el Titular publique
+      para ese fin.
+   c) Un Complemento puede decir que es "para Andromeda" o "compatible con Andromeda", pero
+      no puede usar el logo del Software ni presentarse como oficial sin permiso.
+   d) El Titular puede incluir un Complemento en el catálogo oficial cuando su autor lo
+      autorice.
+
+
+6. CÓMO PEDIR PERMISO
+
+   Para cualquier uso que no esté permitido en la cláusula 2, abrí un issue en
+   https://github.com/fersbrando/andromeda o contactá al Titular por GitHub. Solo vale el
+   permiso que el Titular dé por escrito, para el uso y el alcance que ese permiso indique.
+
+
+7. TERMINACIÓN
+
+   Si se incumple esta licencia, los derechos que otorga terminan automáticamente, sin
+   aviso previo. Quien la incumpla debe dejar de usar, y eliminar, las copias del
+   Software que tenga. Las cláusulas 3, 4, 7, 9 y 10 siguen vigentes después de la
+   terminación.
+
+
+8. COMPONENTES DE TERCEROS
+
+   El Software usa componentes de terceros que conservan sus propias licencias, y esta
+   licencia no los restringe:
+
+   - Chromium Embedded Framework (CEF) y Chromium: licencia BSD y otras licencias listadas
+     en third_party/cef/LICENSE.txt y CREDITS.html de la distribución de CEF.
+   - Iconos Lucide: licencia ISC (src/resources/ui/img/icons/LICENSE-lucide.txt).
+
+
+9. SIN GARANTÍA
+
+   EL SOFTWARE SE ENTREGA "TAL CUAL", SIN GARANTÍAS DE NINGÚN TIPO, EXPRESAS O IMPLÍCITAS,
+   INCLUIDAS LAS DE COMERCIABILIDAD, IDONEIDAD PARA UN FIN DETERMINADO Y NO INFRACCIÓN.
+
+
+10. LIMITACIÓN DE RESPONSABILIDAD
+
+   EN NINGÚN CASO EL TITULAR NI LOS CONTRIBUIDORES SON RESPONSABLES POR DAÑOS DIRECTOS,
+   INDIRECTOS, INCIDENTALES O CONSECUENTES, NI POR PÉRDIDA DE DATOS, QUE SURJAN DEL USO DEL
+   SOFTWARE O DE LA IMPOSIBILIDAD DE USARLO, AUNQUE SE HAYA AVISADO DE ESA POSIBILIDAD.
+
+
+11. INTERPRETACIÓN
+
+   Si alguna cláusula resulta inválida, las demás siguen vigentes. Lo que esta licencia no
+   concede de forma expresa queda reservado al Titular. Ante diferencias entre el resumen
+   en inglés y el texto en español, prevalece el texto en español.
