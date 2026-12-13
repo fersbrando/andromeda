@@ -8,12 +8,18 @@
 - [x] Configuración inicial de privacidad (registros y protecciones)
 - [x] Páginas de error propias (red y HTTP 1xx–5xx)
 - [x] Zoom, buscar en la página, capturas, DevTools y pantalla completa
-- [ ] Icono oficial (`src/resources/ui/img/andromeda.png`)
-- [ ] Historial en SQLite (respetando `save_history`) y página `andromeda://history`
-- [ ] Marcadores, con barra y panel lateral
+- [x] Logo e icono (`src/resources/ui/img/logo.svg`, `andromeda.png`)
+- [x] Historial (respeta `save_history`) y página `andromeda://history`
+- [x] Favoritos (`Ctrl+D`, `andromeda://bookmarks`)
+- [ ] Barra de favoritos y panel lateral
 - [ ] Descargas, con panel y `andromeda://downloads`
 - [ ] Menú principal desplegable y menú contextual propio
 - [ ] Restaurar la sesión al abrir
+- [x] Buscadores editables (agregar, quitar, predeterminado)
+- [x] Nueva pestaña configurable (galaxia o simple, logo, atajos, más visitadas)
+- [x] Contraseñas cifradas: guardar con confirmación y `andromeda://passwords`
+- [ ] Autocompletar contraseñas guardadas
+- [x] Temas de sitios: Google con colores de Andromeda
 
 ## M31 beta
 
@@ -25,7 +31,7 @@
   geolocalización opcional
 - [ ] Control de almacenamiento: cookies, localStorage, IndexedDB y caché por sitio
 - [ ] Registro de navegación y de red consultable
-- [ ] Contraseñas cifradas, con gestor y autocompletado
+- [ ] Contraseña maestra y almacén del sistema (libsecret / KWallet)
 - [ ] Grupos de pestañas (colores y nombres) y juntar o separar ventanas
 - [ ] Barras laterales: marcadores, historial y paneles web
 - [ ] Sistema de complementos (ver `plugins/README.md`)

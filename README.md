@@ -25,6 +25,13 @@ interfaz y las funciones son propias.
 - Páginas de error propias para errores de red y respuestas HTTP 1xx–5xx, con la opción
   "Ver respuesta original del servidor".
 - Zoom, buscar en la página, capturas de pantalla, pantalla completa y DevTools de Chromium.
+- **Historial**, **favoritos** y **contraseñas** (cifradas con AES-256-GCM y guardadas solo
+  después de confirmar), cada uno con su página: `andromeda://history`, `andromeda://bookmarks`
+  y `andromeda://passwords`.
+- **Buscadores editables**: agregar, quitar y elegir el predeterminado.
+- **Nueva pestaña configurable**: galaxia animada o fondo simple, y mostrar u ocultar el logo,
+  los atajos y las páginas más visitadas.
+- **Temas de sitios**: Google con los colores de Andromeda y su logo dibujado con estrellas.
 - No usa servicios de Google: sin telemetría, sin pings y sin actualizaciones de componentes.
 
 ### Atajos
@@ -41,6 +48,9 @@ interfaz y las funciones son propias.
 | `F5`, `Ctrl+R`, `Ctrl+Shift+R` | Recargar (la última opción ignora la caché) |
 | `Alt+←` / `Alt+→` | Atrás / adelante |
 | `F11` | Pantalla completa |
+| `Ctrl+H` | Historial |
+| `Ctrl+D` | Agregar o quitar de favoritos |
+| `Ctrl+Shift+O` | Favoritos |
 | `Ctrl+Shift+P` | Volver a la configuración inicial de privacidad |
 
 ## Compilar en Linux
@@ -92,6 +102,15 @@ Configuración y perfil:
 Ver [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Créditos
+
+**Desarrollado por [eRíos Sistemas](https://erios.com.ar)**: Fernando S. Brandolini.
+
+- Instagram: [@fernando.brandolini](https://www.instagram.com/fernando.brandolini)
+- Facebook: [fersbrando](https://www.facebook.com/fersbrando) · X: [@fersbrando](https://x.com/fersbrando)
+- WhatsApp: [+54 345 443-2035](https://wa.me/543454432035) · Email: fersbrando@gmail.com
+
+Desarrollado con [Anthropic Claude Code](https://claude.com/claude-code).
+Código fuente: <https://github.com/fersbrando/andromeda>
 
 - Motor: [Chromium](https://www.chromium.org/) a través de [CEF](https://github.com/chromiumembedded/cef) (BSD).
 - Iconos: [Lucide](https://lucide.dev) (ISC). Se descargaron una vez desde jsDelivr y vienen

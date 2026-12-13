@@ -24,6 +24,7 @@
 
 #include "app/scheme.h"
 #include "app/settings.h"
+#include "app/store.h"
 
 namespace andromeda {
 
@@ -164,6 +165,7 @@ Browser& Browser::Get() {
 void Browser::Start() {
   CEF_REQUIRE_UI_THREAD();
   client_ = new Client();
+  Store::Get().Load();
   ApplyPrivacyPreferences();
   splash_ = new SplashWindow();
   splash_->Show();
@@ -389,7 +391,10 @@ int MainWindow::NewTab(const std::string& url, bool activate) {
   CefBrowserSettings bs;
   // Las páginas que no definen fondo se ven sobre blanco, como en la web.
   bs.background_color = CefColorSetARGB(255, 255, 255, 255);
-  t.view = CefBrowserView::CreateBrowserView(Browser::Get().client(), t.url, bs, nullptr,
+  // Opciones que necesita el proceso renderizador (temas de sitios).
+  CefRefPtr<CefDictionaryValue> extra = CefDictionaryValue::Create();
+  extra->SetBool("theme_google", Settings::Get().GetBool("theme_google"));
+  t.view = CefBrowserView::CreateBrowserView(Browser::Get().client(), t.url, bs, extra,
                                              nullptr, this);
   t.view->SetVisible(false);
   content_->AddChildView(t.view);
@@ -557,6 +562,7 @@ void MainWindow::PushState() {
     d->SetBool("canBack", t.can_back);
     d->SetBool("canForward", t.can_forward);
     d->SetInt("zoom", t.zoom);
+    d->SetBool("bookmarked", Store::Get().IsBookmarked(t.url));
     list->SetDictionary(i++, d);
   }
   CefRefPtr<CefDictionaryValue> state = CefDictionaryValue::Create();
@@ -688,8 +694,19 @@ void Client::OnLoadEnd(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
   }
   const std::string url = frame->GetURL().ToString();
   if (IsInternalUrl(url) || url.rfind("http", 0) != 0) return;
+  if (http_status < 400) {
+    Tab* t = w->FindByBrowser(browser);
+    Store::Get().AddVisit(url, t ? t->title : "");
+    w->PushState();  // estado de favorito de la nueva URL
+    if (Settings::Get().GetBool("save_passwords")) {
+      static const std::string capture = ReadUiFile("js/password-capture.js");
+      if (!capture.empty())
+        frame->ExecuteJavaScript(capture, "andromeda://ui/js/password-capture.js", 0);
+    }
+    return;
+  }
   // Respuestas HTTP de error (4xx/5xx) → página propia de Andromeda.
-  if (http_status < 400 || !Settings::Get().browser_error_pages) return;
+  if (!Settings::Get().browser_error_pages) return;
   if (Browser::Get().ConsumeOriginalAllowance(id)) return;
   ShowErrorPage(frame, "http", http_status, "", url);
 }
@@ -723,6 +740,7 @@ void Client::OnTitleChange(CefRefPtr<CefBrowser> browser, const CefString& title
   Tab* t = w ? w->FindByBrowser(browser) : nullptr;
   if (!t) return;
   t->title = title.ToString();
+  if (t->url.rfind("http", 0) == 0) Store::Get().UpdateTitle(t->url, t->title);
   if (w->Active() == t) w->SetTitle(t->title);
   w->PushState();
 }
@@ -736,6 +754,28 @@ bool Client::OnConsoleMessage(CefRefPtr<CefBrowser> browser, cef_log_severity_t,
       Browser::Get().AllowOriginalOnce(browser->GetIdentifier());
       browser->Reload();
     }
+    return true;
+  }
+  // Inicio de sesión detectado por password-capture.js.
+  const std::string msg = message.ToString();
+  if (msg.rfind("andromeda:pw:", 0) == 0) {
+    MainWindow* w = Browser::Get().main();
+    if (!w || !w->FindByBrowser(browser) || !Settings::Get().GetBool("save_passwords")) return true;
+    CefRefPtr<CefValue> v = CefParseJSON(msg.substr(13), JSON_PARSER_RFC);
+    if (!v || v->GetType() != VTYPE_DICTIONARY) return true;
+    // El origen sale de la URL real de la pestaña, nunca del mensaje.
+    CefURLParts parts;
+    if (!CefParseURL(browser->GetMainFrame()->GetURL(), parts)) return true;
+    std::string origin = CefString(&parts.origin).ToString();
+    while (!origin.empty() && origin.back() == '/') origin.pop_back();
+    const std::string user = v->GetDictionary()->GetString("user").ToString();
+    const std::string pass = v->GetDictionary()->GetString("pass").ToString();
+    if (pass.empty() || Store::Get().HasPassword(origin, user, pass)) return true;
+    pending_pw_ = {origin, user, pass};
+    CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
+    d->SetString("origin", origin);
+    d->SetString("user", user);
+    w->SendCommand("password-prompt", Json(d));
     return true;
   }
   return false;
@@ -769,6 +809,14 @@ bool Client::OnPreKeyEvent(CefRefPtr<CefBrowser> browser, const CefKeyEvent& e,
       case 'I': if (shift && tb) tb->GetHost()->ShowDevTools(CefWindowInfo(), nullptr, CefBrowserSettings(), CefPoint()); return shift;
       case 'P': if (shift) { w->NewTab("andromeda://setup/"); return true; } return false;
       case 'S': if (shift && tb) { TakeScreenshot(tb); return true; } return false;
+      case 'H': w->NewTab("andromeda://history/"); return true;
+      case 'D':
+        if (t && t->url.rfind("http", 0) == 0) {
+          Store::Get().ToggleBookmark(t->url, t->title);
+          w->PushState();
+        }
+        return true;
+      case 'O': if (shift) { w->NewTab("andromeda://bookmarks/"); return true; } return false;
     }
   }
   if (alt && !ctrl) {
@@ -911,6 +959,43 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
     return true;
   }
 
+  // Historial, favoritos y contraseñas (desde las páginas internas).
+  Store& store = Store::Get();
+  auto reply = [&](CefRefPtr<CefListValue> list) {
+    CefRefPtr<CefValue> v = CefValue::Create();
+    v->SetList(list);
+    callback->Success(CefWriteJSON(v, JSON_WRITER_DEFAULT));
+  };
+  if (cmd == "history.list") {
+    reply(store.History(args->GetString("q").ToString(),
+                        args->HasKey("limit") ? args->GetInt("limit") : 500));
+    return true;
+  }
+  if (cmd == "history.top") {
+    reply(store.TopSites(args->HasKey("limit") ? args->GetInt("limit") : 8));
+    return true;
+  }
+  if (cmd == "history.remove") { store.RemoveVisit(args->GetDouble("time")); callback->Success("true"); return true; }
+  if (cmd == "history.clear") { store.ClearHistory(); callback->Success("true"); return true; }
+  if (cmd == "bookmarks.list") { reply(store.Bookmarks()); return true; }
+  if (cmd == "bookmarks.add") {
+    store.AddBookmark(args->GetString("url").ToString(), args->GetString("title").ToString());
+    callback->Success("true");
+    return true;
+  }
+  if (cmd == "bookmarks.remove") {
+    store.RemoveBookmark(args->GetString("url").ToString());
+    if (MainWindow* mw = app.main()) mw->PushState();
+    callback->Success("true");
+    return true;
+  }
+  if (cmd == "passwords.list") { reply(store.Passwords()); return true; }
+  if (cmd == "passwords.reveal") {
+    callback->Success(JsonString(store.RevealPassword(args->GetInt("id"))));
+    return true;
+  }
+  if (cmd == "passwords.remove") { store.RemovePassword(args->GetInt("id")); callback->Success("true"); return true; }
+
   MainWindow* w = app.main();
   if (!w) {
     callback->Failure(503, "ventana no disponible");
@@ -942,6 +1027,16 @@ bool Client::OnQuery(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, i
   else if (cmd == "devtools.open" && tb)
     tb->GetHost()->ShowDevTools(CefWindowInfo(), nullptr, CefBrowserSettings(), CefPoint());
   else if (cmd == "data.clear") app.ClearBrowsingData(tb ? tb : browser);
+  else if (cmd == "bookmark.toggle") {
+    if (t && t->url.rfind("http", 0) == 0) Store::Get().ToggleBookmark(t->url, t->title);
+    w->PushState();
+  } else if (cmd == "password.save") {
+    if (!pending_pw_.pass.empty())
+      Store::Get().SavePassword(pending_pw_.origin, pending_pw_.user, pending_pw_.pass);
+    pending_pw_ = {};
+  } else if (cmd == "password.dismiss") {
+    pending_pw_ = {};
+  }
   else {
     callback->Failure(404, "comando desconocido: " + cmd);
     return true;

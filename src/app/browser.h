@@ -267,6 +267,10 @@ class Client : public CefClient,
                      const std::string& name, const std::string& url);
 
   std::map<int, PendingError> pending_errors_;  // errores de red por navegador
+  // Contraseña detectada esperando que el usuario confirme si se guarda.
+  struct PendingPassword {
+    std::string origin, user, pass;
+  } pending_pw_;
   // Último código HTTP del documento principal por navegador (se escribe en IO).
   std::mutex status_lock_;
   std::map<int, int> main_status_;

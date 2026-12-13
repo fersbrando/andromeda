@@ -1,6 +1,8 @@
 // Andromeda — aplicación CEF (procesos navegador y renderizador).
 #pragma once
 
+#include <map>
+
 #include "include/cef_app.h"
 #include "include/wrapper/cef_message_router.h"
 
@@ -22,8 +24,11 @@ class App : public CefApp,
   // CefBrowserProcessHandler
   void OnContextInitialized() override;
 
-  // CefRenderProcessHandler (puente window.cefQuery)
+  // CefRenderProcessHandler (puente window.cefQuery y temas de sitios)
   void OnWebKitInitialized() override;
+  void OnBrowserCreated(CefRefPtr<CefBrowser> browser,
+                        CefRefPtr<CefDictionaryValue> extra_info) override;
+  void OnBrowserDestroyed(CefRefPtr<CefBrowser> browser) override;
   void OnContextCreated(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
                         CefRefPtr<CefV8Context> context) override;
   void OnContextReleased(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
@@ -34,6 +39,7 @@ class App : public CefApp,
 
  private:
   CefRefPtr<CefMessageRouterRendererSide> renderer_router_;
+  std::map<int, bool> google_theme_;  // por navegador, según extra_info
   IMPLEMENT_REFCOUNTING(App);
 };
 

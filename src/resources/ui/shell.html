@@ -47,6 +47,13 @@
   #findbar { display: none; align-items: center; gap: 6px; height: 36px; padding: 0 10px;
     border-top: 1px solid var(--line); }
   body.finding #findbar { display: flex; }
+  .ib.star { width: 26px; height: 26px; }
+  .ib.star.on { color: var(--warm); }
+  #pwbar { display: none; align-items: center; gap: 10px; height: 40px; padding: 0 12px;
+    border-top: 1px solid var(--line); background: var(--bg-2); }
+  #pwbar .icon { color: var(--warm); }
+  #pwbar button { padding: 4px 14px; }
+  body.pwprompt #pwbar { display: flex; }
   #findtext { width: 260px; height: 26px; padding: 0 8px; }
   #findcount { color: var(--muted); min-width: 70px; }
 </style>
@@ -61,8 +68,11 @@
     <i class="icon sm i-lock-open lock" id="lock"></i>
     <input id="url" type="text" spellcheck="false" placeholder="Buscar o escribir una dirección">
     <span id="zoom" title="Restablecer zoom"></span>
+    <button class="ib star" id="star" title="Agregar a favoritos (Ctrl+D)"><i class="icon sm i-star"></i></button>
   </div>
   <span id="toast"></span>
+  <button class="ib" id="history" title="Historial (Ctrl+H)"><i class="icon i-history"></i></button>
+  <button class="ib" id="bookmarks" title="Favoritos (Ctrl+Shift+O)"><i class="icon i-bookmark"></i></button>
   <button class="ib" id="shot" title="Captura de pantalla (Ctrl+Shift+S)"><i class="icon i-camera"></i></button>
   <button class="ib" id="menu" title="Configuración"><i class="icon i-menu"></i></button>
 </div>
@@ -74,6 +84,13 @@
   <span id="findcount"></span>
   <span style="flex:1"></span>
   <button class="ib" id="findclose" title="Cerrar (Esc)"><i class="icon i-x"></i></button>
+</div>
+<div id="pwbar">
+  <i class="icon i-key-round"></i>
+  <span id="pwtext"></span>
+  <span style="flex:1"></span>
+  <button class="primary" id="pwsave">Guardar</button>
+  <button id="pwno">Ahora no</button>
 </div>
 <script src="andromeda://ui/js/bridge.js"></script>
 <script>
@@ -102,6 +119,11 @@ andromeda.onState = function (s) {
   $('lock').title = secure ? 'Conexión segura' : 'Conexión no cifrada';
   $('zoom').style.display = t.zoom === 100 ? 'none' : 'inline';
   $('zoom').textContent = t.zoom + '%';
+  const web = /^https?:/.test(t.url);
+  $('star').style.display = web ? '' : 'none';
+  $('star').classList.toggle('on', !!t.bookmarked);
+  $('star').firstChild.className = 'icon sm ' + (t.bookmarked ? 'i-star-filled' : 'i-star');
+  $('star').title = t.bookmarked ? 'Quitar de favoritos (Ctrl+D)' : 'Agregar a favoritos (Ctrl+D)';
   document.title = t.title || 'Andromeda';
 };
 
@@ -112,6 +134,11 @@ andromeda.onCommand = function (name, data) {
     const el = $('toast');
     el.textContent = data.text; el.title = data.text; el.classList.add('show');
     clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 4000);
+  }
+  if (name === 'password-prompt') {
+    $('pwtext').textContent = `¿Guardar la contraseña${data.user ? ' de ' + data.user : ''} para ${data.origin}?`;
+    document.body.classList.add('pwprompt');
+    updateHeight();
   }
   if (name === 'find-result') {
     $('findcount').textContent = !data.count ? 'Sin resultados'
@@ -135,7 +162,7 @@ function renderTabs() {
     el.querySelector('.title').textContent = t.title || t.url || 'Nueva pestaña';
     el.addEventListener('mousedown', (e) => {
       if (e.button === 1) { call('tab.close', { id: t.id }); e.preventDefault(); }
-      else if (e.button === 0 && !e.target.classList.contains('x')) call('tab.select', { id: t.id });
+      else if (e.button === 0 && !e.target.closest('.x')) call('tab.select', { id: t.id });
     });
     el.querySelector('.x').addEventListener('click', () => call('tab.close', { id: t.id }));
     strip.insertBefore(el, $('newtab'));
@@ -151,7 +178,9 @@ function toUrl(text) {
   if (!/\s/.test(s) && /^[^\/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s)) return 'https://' + s;
   return searchUrl.replace('%s', encodeURIComponent(s));
 }
-$('url').addEventListener('focus', () => { editingUrl = true; setTimeout(() => $('url').select(), 0); });
+$('url').addEventListener('focus', () => {
+  call('settings.get').then((s) => { if (s && s.search_url) searchUrl = s.search_url; });
+  editingUrl = true; setTimeout(() => $('url').select(), 0); });
 $('url').addEventListener('blur', () => { editingUrl = false; });
 $('url').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
@@ -171,13 +200,25 @@ $('reload').onclick = () => {
 };
 $('zoom').onclick = () => call('zoom.reset');
 $('shot').onclick = () => call('page.screenshot');
+$('star').onclick = () => call('bookmark.toggle');
+$('history').onclick = () => call('tab.new', { url: 'andromeda://history/' });
+$('bookmarks').onclick = () => call('tab.new', { url: 'andromeda://bookmarks/' });
+function updateHeight() {
+  let h = 82;
+  if (document.body.classList.contains('finding')) h += 36;
+  if (document.body.classList.contains('pwprompt')) h += 40;
+  call('ui.height', { px: h });
+}
+function closePw(cmd) { call(cmd); document.body.classList.remove('pwprompt'); updateHeight(); }
+$('pwsave').onclick = () => closePw('password.save');
+$('pwno').onclick = () => closePw('password.dismiss');
 $('menu').onclick = () => call('tab.new', { url: 'andromeda://settings/' });
 
 // --- Buscar en la página ------------------------------------------------------
 function openFind() {
   if (!document.body.classList.contains('finding')) {
     document.body.classList.add('finding');
-    call('ui.height', { px: 118 });
+    updateHeight();
   }
   $('findtext').focus(); $('findtext').select();
 }
@@ -185,7 +226,7 @@ function closeFind() {
   document.body.classList.remove('finding');
   $('findcount').textContent = '';
   call('find.stop');
-  call('ui.height', { px: 82 });
+  updateHeight();
 }
 function find(forward, next) {
   const text = $('findtext').value;

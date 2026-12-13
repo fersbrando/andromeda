@@ -1,8 +1,9 @@
 LICENCIA DE CÓDIGO VISIBLE DE ANDROMEDA — versión 1.0
 Andromeda Source-Available License (ASAL) 1.0
 
-Copyright (c) 2026 fersbrando (https://github.com/fersbrando). Todos los derechos reservados,
-salvo los que esta licencia concede de forma expresa.
+Copyright (c) 2026 Fernando S. Brandolini — eRíos Sistemas (https://erios.com.ar).
+GitHub: https://github.com/fersbrando — Código: https://github.com/fersbrando/andromeda
+Todos los derechos reservados, salvo los que esta licencia concede de forma expresa.
 
 Resumen (no reemplaza el texto completo): podés ver, compilar y usar Andromeda, ayudar a
 mejorarlo enviando contribuciones al repositorio oficial y crear complementos. No podés
@@ -20,7 +21,8 @@ the base of another project, or reuse its code elsewhere without written permiss
    archivos del repositorio oficial https://github.com/fersbrando/andromeda, salvo los
    componentes de terceros indicados en la cláusula 8.
 
-   "Titular": fersbrando, autor y dueño de Andromeda.
+   "Titular": Fernando S. Brandolini (eRíos Sistemas, usuario de GitHub "fersbrando"),
+   autor y dueño de Andromeda.
 
    "Marcas de Andromeda": el nombre "Andromeda" aplicado a un navegador, los nombres de
    versión "M31" y "NGC 224" usados para identificar el Software, sus logos, iconos

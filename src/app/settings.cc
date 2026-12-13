@@ -45,7 +45,9 @@ void Settings::ApplyDefaults() {
       {"save_network_log", true},     {"clear_on_exit", false},
       {"block_third_party_cookies", true}, {"send_gpc", false},
       {"https_only", false},          {"webrtc_hide_ip", false},
-      {"browser_error_pages", true},
+      {"browser_error_pages", true},  {"theme_google", true},
+      {"newtab_logo", true},          {"newtab_hotkeys", true},
+      {"newtab_topsites", true},
   };
   for (auto& b : bools)
     if (!values_->HasKey(b.k)) values_->SetBool(b.k, b.v);
@@ -53,6 +55,27 @@ void Settings::ApplyDefaults() {
     values_->SetString("privacy_level", "estandar");
   if (!values_->HasKey("search_url"))
     values_->SetString("search_url", "https://duckduckgo.com/?q=%s");
+  if (!values_->HasKey("newtab_style")) values_->SetString("newtab_style", "animado");
+  // Motores de búsqueda editables por el usuario.
+  if (!values_->HasKey("search_engines") || values_->GetType("search_engines") != VTYPE_LIST) {
+    struct { const char* name; const char* url; } engines[] = {
+        {"DuckDuckGo", "https://duckduckgo.com/?q=%s"},
+        {"Startpage", "https://www.startpage.com/do/search?q=%s"},
+        {"Brave Search", "https://search.brave.com/search?q=%s"},
+        {"Qwant", "https://www.qwant.com/?q=%s"},
+        {"Google", "https://www.google.com/search?q=%s"},
+        {"Bing", "https://www.bing.com/search?q=%s"},
+    };
+    CefRefPtr<CefListValue> list = CefListValue::Create();
+    size_t i = 0;
+    for (auto& e : engines) {
+      CefRefPtr<CefDictionaryValue> d = CefDictionaryValue::Create();
+      d->SetString("name", e.name);
+      d->SetString("url", e.url);
+      list->SetDictionary(i++, d);
+    }
+    values_->SetList("search_engines", list);
+  }
 }
 
 void Settings::SyncAtomics() {

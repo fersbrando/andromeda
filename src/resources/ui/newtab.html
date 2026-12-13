@@ -3,31 +3,150 @@
 <head>
 <meta charset="utf-8">
 <title>Nueva pestaña</title>
+<link rel="icon" href="andromeda://ui/img/logo.svg">
 <link rel="stylesheet" href="andromeda://ui/css/theme.css">
 <style>
-  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center;
-    justify-content: center; background: radial-gradient(ellipse at 50% 30%, #17143a 0%, var(--bg) 60%); }
-  h1 { font-weight: 200; letter-spacing: .5em; padding-left: .5em; margin: 0 0 28px; font-size: 34px; }
-  form { width: min(620px, 90vw); }
-  input { width: 100%; height: 46px; border-radius: 23px !important; padding: 0 22px !important;
-    font-size: 15px; }
-  .hint { margin-top: 18px; color: var(--muted); font-size: 12px; }
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 30%, #17143a 0%, var(--bg) 60%); }
+  body.animado { background: #02030a; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
+  body.animado #sky { display: block; }
+  .center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center;
+    width: min(680px, 92vw); }
+  body.animado .center { margin-top: 26vh; }
+  .logo { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-bottom: 28px; }
+  .logo img { width: 84px; height: 84px; filter: drop-shadow(0 6px 24px rgba(140, 125, 255, .35)); }
+  body.animado .logo img { display: none; }
+  .logo h1 { font-weight: 200; letter-spacing: .5em; padding-left: .5em; margin: 0; font-size: 32px; }
+  form { width: 100%; position: relative; }
+  form .icon { position: absolute; left: 20px; top: 15px; color: var(--muted); z-index: 1; }
+  #q { width: 100%; height: 48px; border-radius: 24px; padding: 0 22px 0 50px; font-size: 15px;
+    background: rgba(20, 23, 40, .85); backdrop-filter: blur(6px); }
+  .hint { margin-top: 18px; color: var(--muted); font-size: 12px; display: flex; gap: 14px;
+    flex-wrap: wrap; justify-content: center; }
+  .hint kbd { font: 11px monospace; padding: 2px 6px; border-radius: 5px; background: var(--bg-3);
+    border: 1px solid var(--line); color: var(--text); }
+  #top { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; margin-top: 30px; }
+  #top a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px;
+    border-radius: 12px; text-decoration: none; color: var(--text); background: rgba(20, 23, 40, .6);
+    border: 1px solid transparent; backdrop-filter: blur(4px); min-width: 0; }
+  #top a:hover { border-color: var(--line); background: rgba(28, 32, 54, .8); }
+  #top .tile { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center;
+    justify-content: center; font-weight: 600; font-size: 17px; color: #fff; text-transform: uppercase; }
+  #top span { font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    color: var(--muted); }
+  /* Panel de personalización */
+  #gear { position: fixed; right: 18px; bottom: 18px; z-index: 2; width: 38px; height: 38px; padding: 0;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(20, 23, 40, .8); color: var(--muted); }
+  #gear:hover { color: var(--text); }
+  #panel { position: fixed; right: 18px; bottom: 66px; z-index: 2; width: 290px; display: none;
+    padding: 16px 18px; border-radius: 14px; background: rgba(20, 23, 40, .95); border: 1px solid var(--line);
+    backdrop-filter: blur(10px); }
+  #panel.open { display: block; }
+  #panel h3 { margin: 0 0 10px; font-size: 13px; font-weight: 500; }
+  #panel label { display: flex; align-items: center; gap: 10px; padding: 7px 0; cursor: pointer; }
+  #panel .seg { display: flex; gap: 6px; margin-bottom: 8px; }
+  #panel .seg button { flex: 1; padding: 6px; }
+  #panel .seg button.sel { border-color: var(--accent); color: var(--text); background: var(--bg-3); }
 </style>
 </head>
 <body>
-<h1>ANDROMEDA</h1>
-<form id="f"><input id="q" type="search" placeholder="Buscar en la web" autofocus></form>
-<div class="hint">Ctrl+L dirección · Ctrl+T pestaña · Ctrl+F buscar · F12 herramientas de desarrollador</div>
+<canvas id="sky"></canvas>
+<div class="center">
+  <div class="logo" id="logo">
+    <img src="andromeda://ui/img/logo.svg" alt="">
+    <h1>ANDROMEDA</h1>
+  </div>
+  <form id="f"><i class="icon i-search"></i><input id="q" type="search" placeholder="Buscar en la web o escribir una dirección" autofocus></form>
+  <div class="hint" id="hint">
+    <span><kbd>Ctrl+L</kbd> dirección</span><span><kbd>Ctrl+T</kbd> pestaña</span>
+    <span><kbd>Ctrl+F</kbd> buscar</span><span><kbd>Ctrl+H</kbd> historial</span>
+    <span><kbd>Ctrl+D</kbd> favorito</span><span><kbd>F12</kbd> desarrollador</span>
+  </div>
+  <div id="top"></div>
+</div>
+<button id="gear" title="Personalizar nueva pestaña"><i class="icon i-sliders-horizontal"></i></button>
+<div id="panel">
+  <h3>Fondo</h3>
+  <div class="seg">
+    <button data-style="animado">Galaxia animada</button>
+    <button data-style="simple">Simple</button>
+  </div>
+  <h3>Mostrar</h3>
+  <label><input type="checkbox" data-key="newtab_logo"> Logo</label>
+  <label><input type="checkbox" data-key="newtab_hotkeys"> Atajos de teclado</label>
+  <label><input type="checkbox" data-key="newtab_topsites"> Páginas más visitadas</label>
+</div>
 <script src="andromeda://ui/js/bridge.js"></script>
+<script src="andromeda://ui/js/galaxy.js"></script>
 <script>
 'use strict';
-let searchUrl = 'https://duckduckgo.com/?q=%s';
-andromeda.call('settings.get').then((s) => { if (s && s.search_url) searchUrl = s.search_url; });
-document.getElementById('f').onsubmit = (e) => {
+const $ = (id) => document.getElementById(id);
+let settings = {};
+let sky = null;
+
+const COLORS = ['#5b6cff', '#8c7dff', '#b48cff', '#d18cff', '#ff8fb1', '#ffb38f', '#4fd6a0', '#4fb8d6'];
+function tileColor(host) { let h = 0; for (const c of host) h = (h * 31 + c.charCodeAt(0)) >>> 0; return COLORS[h % COLORS.length]; }
+
+function apply() {
+  const animated = settings.newtab_style !== 'simple';
+  document.body.classList.toggle('animado', animated);
+  if (animated && !sky) sky = AndromedaSky.start($('sky'), { cx: 0.5, cy: 0.27, size: 0.62 });
+  if (!animated && sky) { sky.stop(); sky = null; }
+  $('logo').style.display = settings.newtab_logo ? '' : 'none';
+  $('hint').style.display = settings.newtab_hotkeys ? '' : 'none';
+  $('top').style.display = settings.newtab_topsites ? '' : 'none';
+  document.querySelectorAll('#panel .seg button').forEach((b) =>
+    b.classList.toggle('sel', b.dataset.style === (animated ? 'animado' : 'simple')));
+  document.querySelectorAll('#panel input[data-key]').forEach((i) => { i.checked = !!settings[i.dataset.key]; });
+}
+
+async function loadTop() {
+  const list = await andromeda.call('history.top', { limit: 8 });
+  const top = $('top');
+  top.innerHTML = '';
+  for (const s of list || []) {
+    let host = s.url;
+    try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch (e) {}
+    const a = document.createElement('a');
+    a.href = s.url;
+    a.title = (s.title || host) + '\n' + s.url;
+    a.innerHTML = '<div class="tile"></div><span></span>';
+    a.firstChild.textContent = host[0] || '?';
+    a.firstChild.style.background = tileColor(host);
+    a.lastChild.textContent = s.title || host;
+    top.appendChild(a);
+  }
+}
+
+function toUrl(text) {
+  const s = text.trim();
+  if (/^(https?|andromeda|file):/i.test(s)) return s;
+  if (!/\s/.test(s) && /^[^\/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s)) return 'https://' + s;
+  return (settings.search_url || 'https://duckduckgo.com/?q=%s').replace('%s', encodeURIComponent(s));
+}
+$('f').onsubmit = (e) => {
   e.preventDefault();
-  const q = document.getElementById('q').value.trim();
-  if (q) location.href = searchUrl.replace('%s', encodeURIComponent(q));
+  const q = $('q').value.trim();
+  if (q) andromeda.call('nav.go', { url: toUrl(q) });
 };
+
+$('gear').onclick = () => $('panel').classList.toggle('open');
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#panel') && !e.target.closest('#gear')) $('panel').classList.remove('open');
+});
+document.querySelectorAll('#panel .seg button').forEach((b) => b.onclick = () => {
+  settings.newtab_style = b.dataset.style; apply();
+  andromeda.call('settings.set', { newtab_style: settings.newtab_style });
+});
+document.querySelectorAll('#panel input[data-key]').forEach((i) => i.onchange = () => {
+  settings[i.dataset.key] = i.checked; apply();
+  andromeda.call('settings.set', { [i.dataset.key]: i.checked });
+});
+
+andromeda.call('settings.get').then((s) => { settings = s; apply(); loadTop(); });
 </script>
 </body>
 </html>

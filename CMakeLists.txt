@@ -33,14 +33,28 @@ if(OS_LINUX)
     src/app/browser.cc
     src/app/scheme.cc
     src/app/settings.cc
+    src/app/store.cc
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/google_theme.h"
   )
   set(ANDROMEDA_OUT "${CMAKE_CURRENT_BINARY_DIR}/andromeda")
 
+  # Temas de sitios: se incrustan en el binario (los usa el proceso renderizador).
+  add_custom_command(
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/google_theme.h"
+    COMMAND ${CMAKE_COMMAND} -DINPUT=${CMAKE_CURRENT_SOURCE_DIR}/src/resources/sitethemes/google.js
+            -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/generated/google_theme.h -DNAME=kGoogleThemeJs
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    DEPENDS src/resources/sitethemes/google.js cmake/embed.cmake
+    COMMENT "Incrustando tema de Google")
+
+  find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+
   add_executable(andromeda ${ANDROMEDA_SOURCES})
   SET_EXECUTABLE_TARGET_PROPERTIES(andromeda)
-  target_include_directories(andromeda PRIVATE src)
+  target_include_directories(andromeda PRIVATE src "${CMAKE_CURRENT_BINARY_DIR}/generated")
   add_dependencies(andromeda libcef_dll_wrapper)
-  target_link_libraries(andromeda libcef_dll_wrapper ${CEF_STANDARD_LIBS} "${CEF_BINARY_DIR}/libcef.so")
+  target_link_libraries(andromeda libcef_dll_wrapper ${CEF_STANDARD_LIBS} "${CEF_BINARY_DIR}/libcef.so"
+                        OpenSSL::Crypto)
   if(ANDROMEDA_USE_SANDBOX)
     target_compile_definitions(andromeda PRIVATE ANDROMEDA_USE_SANDBOX)
   endif()
